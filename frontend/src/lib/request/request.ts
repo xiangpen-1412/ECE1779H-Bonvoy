@@ -113,10 +113,6 @@ export async function request<TResponse>(
     
     const accessToken = getAccessToken();
     
-    if (!headers.has("X-Request-Id")) {
-        headers.set("X-Request-Id", `travel-${crypto.randomUUID()}`);
-    }
-    
     if (auth && accessToken) {
         headers.set("Authorization", `Bearer ${accessToken}`);
     } else {

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: bonvoy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: backend
+          image: ghcr.io/xiangpen-1412/bonvoy-backend:gmail-api-v1
+          ports:
+            - name: http
+              containerPort: 4000
+          envFrom:
+            - secretRef:
+                name: bonvoy-gmail
+          env:
+            - name: FRONTEND_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: bonvoy-public
+                  key: FRONTEND_ORIGIN
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql://bonvoy:$(POSTGRES_PASSWORD)@postgres:5432/bonvoy"
+          volumeMounts:
+            - name: backend-env
+              mountPath: /app/.env.local
+              subPath: app.env
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+      volumes:
+        - name: backend-env
+          secret:
+            secretName: backend-env
