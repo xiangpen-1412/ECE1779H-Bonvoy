@@ -1,0 +1,13 @@
+.env
+.env.*
+*.pem
+*.key
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+.git
+.idea
+.DS_Store
+*.log

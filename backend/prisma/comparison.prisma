@@ -1,0 +1,27 @@
+model DestinationTasteComparison {
+    userId         String @map("user_id") @db.Uuid
+    firstId        String @map("first_id") @db.Uuid
+    secondId       String @map("second_id") @db.Uuid
+    preferredFirst Boolean @map("preferred_first")
+
+    first  DestinationTasteRating @relation("FirstDestinationRating", fields: [userId, firstId], references: [userId, destinationId], onDelete: Cascade)
+    second DestinationTasteRating @relation("SecondDestinationRating", fields: [userId, secondId], references: [userId, destinationId], onDelete: Cascade)
+
+    @@id([userId, firstId, secondId])
+    @@index([userId, secondId])
+    @@map("destination_taste_comparisons")
+}
+
+model RestaurantTasteComparison {
+    userId         String @map("user_id") @db.Uuid
+    firstId        String @map("first_id")
+    secondId       String @map("second_id")
+    preferredFirst Boolean @map("preferred_first")
+
+    first  RestaurantTasteRating @relation("FirstRestaurantRating", fields: [userId, firstId], references: [userId, restaurantId], onDelete: Cascade)
+    second RestaurantTasteRating @relation("SecondRestaurantRating", fields: [userId, secondId], references: [userId, restaurantId], onDelete: Cascade)
+
+    @@id([userId, firstId, secondId])
+    @@index([userId, secondId])
+    @@map("restaurant_taste_comparisons")
+}

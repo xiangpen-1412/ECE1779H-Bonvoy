@@ -1,0 +1,424 @@
+.badge {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: .36rem;
+    margin-top: .44rem;
+    padding: .16rem .55rem;
+    border-radius: 99px;
+    color: var(--match-ink, var(--muted));
+    background: var(--match-fill, var(--sage));
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.badge svg, .restaurantIcon svg, .ratingButton svg, .cardArrow, .panelLink svg {
+    flex: none;
+}
+
+.badge[data-tone="high"], .meter[data-tone="high"] {
+    --match-ink: #244e3a;
+    --match-fill: #d9e9dc;
+    --match-ring: #3a7457;
+}
+
+.badge[data-tone="medium"], .meter[data-tone="medium"] {
+    --match-ink: #694b25;
+    --match-fill: #f4e6d2;
+    --match-ring: #996e3c;
+}
+
+.badge[data-tone="low"], .meter[data-tone="low"] {
+    --match-ink: #803c30;
+    --match-fill: #f4e0d9;
+    --match-ring: #a65545;
+}
+
+.panel {
+    display: grid;
+    gap: 1.15rem;
+    margin-block: 1.35rem;
+    padding: clamp(1.15rem, 3vw, 2rem);
+    border: 1px solid #c9d4c7;
+    border-radius: 14px;
+    background: var(--paper-light);
+}
+
+.matchIntro {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: clamp(.8rem, 3vw, 1.4rem);
+    align-items: center;
+}
+
+.meter {
+    display: grid;
+    place-items: center;
+    width: clamp(4.45rem, 12vw, 6rem);
+    aspect-ratio: 1;
+    padding: 4px;
+    border-radius: 50%;
+    color: var(--match-ink, var(--forest));
+    background: conic-gradient(var(--match-ring, #8da894) var(--match-score, 100%), var(--sage) 0);
+}
+
+.meter > span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--match-fill, #edf0e7);
+    font: 600 clamp(1.5rem, 5vw, 2.1rem)/1 var(--serif);
+    font-variant-numeric: tabular-nums;
+}
+
+.matchCopy {
+    display: grid;
+    gap: .28rem;
+    align-content: start;
+    color: var(--muted);
+}
+
+.matchCopy h2 {
+    color: var(--deep);
+    font: 500 clamp(1.55rem, 3vw, 2.4rem)/1.13 var(--serif);
+    letter-spacing: -.045em;
+}
+
+.matchConfidence {
+    color: var(--forest);
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+.reasons {
+    display: grid;
+    gap: .15rem;
+    padding-inline-start: 1rem;
+    list-style: disc;
+    font-size: .9rem;
+}
+
+.ratingArea {
+    display: grid;
+    gap: .4rem;
+    padding-top: .95rem;
+    border-top: 1px solid var(--line);
+}
+
+.ratingPrompt, .comparisonTitle {
+    color: var(--deep);
+    font-size: .92rem;
+    font-weight: 700;
+}
+
+.ratingOptions, .ratingLinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .5rem;
+}
+
+.ratingLinks {
+    column-gap: 1rem;
+}
+
+.ratingButton {
+    display: inline-flex;
+    align-items: center;
+    gap: .42rem;
+    min-height: 42px;
+    padding: .44rem .72rem;
+    border: 1px solid #acb9aa;
+    border-radius: 8px;
+    color: var(--forest);
+    background: transparent;
+    font-size: .85rem;
+    font-weight: 650;
+}
+
+.ratingButton:hover, .ratingButton[aria-pressed="true"] {
+    border-color: var(--forest);
+    background: var(--sage);
+}
+
+.ratingButton[aria-disabled="true"] {
+    cursor: default;
+}
+
+.removeRating, .panelLink {
+    width: fit-content;
+    padding: .2rem 0;
+    border: 0;
+    background: none;
+    color: var(--forest);
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-color: #839a86;
+    text-underline-offset: .18em;
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+.removeRating:hover, .panelLink:hover {
+    text-decoration-color: currentColor;
+}
+
+.panelLink {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.inlineStatus {
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+.comparison {
+    display: grid;
+    gap: .4rem;
+    padding: .9rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+.comparisonTitle {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.comparisonOptions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .5rem;
+    margin-block: .24rem;
+}
+
+.comparisonOptions button {
+    display: grid;
+    gap: .2rem;
+    align-content: start;
+    padding: .6rem .75rem;
+    border: 1px solid #acb9aa;
+    border-radius: 8px;
+    background: var(--paper-light);
+    color: var(--deep);
+    text-align: start;
+}
+
+.comparisonOptions button:hover {
+    border-color: var(--forest);
+    background: var(--sage);
+}
+
+.comparisonOptions span {
+    color: var(--muted);
+    font-size: .81rem;
+}
+
+.explorer, .recommendations, .recommendationSection {
+    display: grid;
+    gap: 1.1rem;
+}
+
+.recommendations {
+    gap: clamp(2.3rem, 6vw, 4.2rem);
+}
+
+.searchForm, .locationForm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .65rem;
+}
+
+.searchForm > label, .locationForm > label {
+    flex: 1 1 13rem;
+}
+
+.locationForm {
+    max-width: 38rem;
+}
+
+.listHeading {
+    margin-bottom: .85rem;
+    color: var(--deep);
+    font: 500 clamp(1.5rem, 3vw, 2.3rem)/1.12 var(--serif);
+    letter-spacing: -.035em;
+}
+
+.restaurantGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: .85rem;
+}
+
+.restaurantCard, .discoveryLink {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .8rem;
+    align-items: start;
+    min-width: 0;
+    padding: .95rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper-light);
+}
+
+.restaurantCard:hover, .discoveryLink:hover, .destinationRecommendation:hover {
+    border-color: #8ca08f;
+}
+
+.restaurantIcon {
+    display: grid;
+    place-items: center;
+    width: 2.85rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--sage);
+    color: var(--forest);
+}
+
+.restaurantCopy {
+    display: grid;
+    gap: .15rem;
+}
+
+.restaurantCopy h3, .destinationRecCopy h3 {
+    font: 500 clamp(1.32rem, 2.5vw, 1.8rem)/1.1 var(--serif);
+    letter-spacing: -.034em;
+}
+
+.restaurantCopy > p, .restaurantCopy small, .discoveryLink small, .cardReason {
+    color: var(--muted);
+    font-size: .84rem;
+}
+
+.restaurantCopy small {
+    margin-top: .2rem;
+    font-size: .73rem;
+}
+
+.cardReason {
+    margin-top: .25rem;
+}
+
+.cardArrow {
+    color: var(--forest);
+}
+
+.discoveryLink {
+    align-items: center;
+    max-width: 38rem;
+    margin-block: 1.05rem;
+}
+
+.discoveryLink strong, .discoveryLink small {
+    display: block;
+}
+
+.recommendationHero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+    align-items: center;
+    gap: clamp(1rem, 5vw, 4rem);
+    margin-bottom: clamp(2rem, 5vw, 3.75rem);
+    padding: clamp(1.2rem, 3vw, 2.4rem);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper-light);
+}
+
+.recommendationHero h1 {
+    font-size: clamp(2.4rem, 5.2vw, 5.45rem);
+    overflow-wrap: normal;
+}
+
+.recommendationHero p {
+    margin-top: .9rem;
+}
+
+.jumpLinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.2rem;
+    margin-top: 1rem;
+}
+
+.jumpLinks a {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .9rem;
+}
+
+.recommendationHeroImage {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1.8;
+    border-radius: 9px;
+    background: var(--sage);
+}
+
+.recommendationHeroImage img {
+    object-fit: cover;
+    object-position: center 63%;
+}
+
+.sectionHeading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: .55rem 1rem;
+}
+
+.destinationRecommendation {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: .68rem;
+    padding: .6rem .6rem .85rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper-light);
+}
+
+.destinationRecCopy {
+    display: grid;
+    gap: .18rem;
+    padding-inline: .25rem;
+}
+
+.destinationRecCopy h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+}
+
+@media (max-width: 700px) {
+    .recommendationHero {
+        grid-template-columns: 1fr;
+    }
+
+    .recommendationHeroImage {
+        aspect-ratio: 2.35;
+    }
+
+    .destinationRecommendation[data-has-cover="false"] > :global(.destination-picture) {
+        aspect-ratio: 3.6;
+    }
+}
+
+@media (max-width: 380px) {
+    .recommendationHero h1 {
+        overflow-wrap: anywhere;
+    }
+}

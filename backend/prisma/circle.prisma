@@ -1,0 +1,41 @@
+model Friendship {
+    firstUserId  String    @map("first_user_id") @db.Uuid
+    secondUserId String    @map("second_user_id") @db.Uuid
+    requesterId  String    @map("requester_id") @db.Uuid
+    createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+    acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(3)
+
+    firstUser  AuthUser @relation("FriendshipFirst", fields: [firstUserId], references: [id], onDelete: Cascade)
+    secondUser AuthUser @relation("FriendshipSecond", fields: [secondUserId], references: [id], onDelete: Cascade)
+
+    @@id([firstUserId, secondUserId])
+    @@index([secondUserId, firstUserId])
+    @@map("friendships")
+}
+
+model TravelGroup {
+    id          String   @id @default(uuid()) @db.Uuid
+    ownerId     String   @map("owner_id") @db.Uuid
+    name        String   @db.VarChar(80)
+    description String?  @db.VarChar(280)
+    createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+    owner   AuthUser            @relation("TravelGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+    members TravelGroupMember[]
+
+    @@index([ownerId])
+    @@map("travel_groups")
+}
+
+model TravelGroupMember {
+    groupId  String   @map("group_id") @db.Uuid
+    userId   String   @map("user_id") @db.Uuid
+    joinedAt DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+    group TravelGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+    user  AuthUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@id([groupId, userId])
+    @@index([userId, groupId])
+    @@map("travel_group_members")
+}

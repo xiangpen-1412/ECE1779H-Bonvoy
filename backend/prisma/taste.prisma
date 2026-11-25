@@ -1,0 +1,54 @@
+enum TasteRating {
+    liked
+    okay
+    disliked
+
+    @@map("taste_rating")
+}
+
+model DestinationTasteRating {
+    userId        String      @map("user_id") @db.Uuid
+    destinationId String      @map("destination_id") @db.Uuid
+    rating        TasteRating
+    updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+    user        AuthUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+    destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+    firstComparisons  DestinationTasteComparison[] @relation("FirstDestinationRating")
+    secondComparisons DestinationTasteComparison[] @relation("SecondDestinationRating")
+
+    @@id([userId, destinationId])
+    @@index([destinationId])
+    @@map("destination_taste_ratings")
+}
+
+model TasteRestaurant {
+    id          String   @id
+    name        String
+    subtitle    String?
+    city        String?
+    region      String?
+    country     String?
+    attribution String
+    tags        String[] @default([])
+
+    tasteRatings RestaurantTasteRating[]
+
+    @@map("taste_restaurants")
+}
+
+model RestaurantTasteRating {
+    userId       String      @map("user_id") @db.Uuid
+    restaurantId String      @map("restaurant_id")
+    rating       TasteRating
+    updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+    user       AuthUser        @relation(fields: [userId], references: [id], onDelete: Cascade)
+    restaurant TasteRestaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+    firstComparisons  RestaurantTasteComparison[] @relation("FirstRestaurantRating")
+    secondComparisons RestaurantTasteComparison[] @relation("SecondRestaurantRating")
+
+    @@id([userId, restaurantId])
+    @@index([restaurantId])
+    @@map("restaurant_taste_ratings")
+}

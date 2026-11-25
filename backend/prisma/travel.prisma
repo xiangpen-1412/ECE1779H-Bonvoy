@@ -1,0 +1,70 @@
+model Destination {
+    id      String @id @default(uuid()) @db.Uuid
+    slug    String @unique @db.VarChar(120)
+    name    String
+    country String?
+    summary String? @db.VarChar(1000)
+
+    provider        String? @db.VarChar(32)
+    externalPlaceId String? @map("external_place_id")
+    canonicalPlaceId String? @map("canonical_place_id")
+    subtitle        String?
+    attribution     String?
+
+    tags String[] @default([])
+
+    createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+    updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+    posts  Post[]
+    visits DestinationVisit[]
+    tasteRatings DestinationTasteRating[]
+
+    @@unique([provider, externalPlaceId])
+    @@unique([provider, canonicalPlaceId])
+    @@map("destinations")
+}
+
+model Post {
+    id            String @id @default(uuid()) @db.Uuid
+    authorId      String @map("author_id") @db.Uuid
+    destinationId String? @map("destination_id") @db.Uuid
+
+    title   String   @db.VarChar(120)
+    content String   @db.Text
+    tags    String[] @default([])
+
+    imageKey      String? @map("image_key")
+    imageMimeType String? @map("image_mime_type")
+    imageSize     Int?    @map("image_size")
+
+    createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+    updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+    author      AuthUser    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+    destination Destination? @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+
+    comments  Comment[]
+    bookmarks Bookmark[]
+    likes     PostLike[]
+
+    @@index([authorId])
+    @@index([destinationId])
+    @@index([createdAt, id])
+    @@map("posts")
+}
+
+model DestinationVisit {
+    userId        String   @map("user_id") @db.Uuid
+    destinationId String   @map("destination_id") @db.Uuid
+    rating        Int?     @db.SmallInt
+    createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+    user        AuthUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+    destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+    @@id([userId, destinationId])
+    @@index([destinationId])
+    @@index([userId, createdAt, destinationId])
+    @@map("destination_visits")
+}

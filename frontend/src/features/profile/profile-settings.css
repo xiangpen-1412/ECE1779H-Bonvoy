@@ -1,0 +1,28 @@
+.profile-settings {
+    max-width: 980px;
+}
+
+.profile-settings-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(235px, 1fr);
+    align-items: start;
+    gap: 1.1rem;
+}
+
+.profile-settings-email {
+    overflow-wrap: anywhere;
+}
+
+.profile-settings-account button, .profile-settings-save {
+    justify-self: start;
+}
+
+@media (max-width: 720px) {
+    .profile-settings-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-settings-account button, .profile-settings-save {
+        justify-self: stretch;
+    }
+}

@@ -1,0 +1,381 @@
+import { AppError } from "../../../common/errors/app-error.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { prisma } from "../../../lib/prisma.js";
+import { cleanupImageObject } from "../../../lib/spaces.js";
+
+import {
+    prepareDestination,
+    resolveDestination,
+} from "../../destination/services/resolve-destination.service.js";
+import { extractPostTags } from "../post-tags.js";
+
+import type {
+    PostCreateInput,
+    PostListInput,
+    PostUpdateInput,
+} from "../schemas/post.schemas.js";
+
+export const postSelect = {
+    id: true,
+    title: true,
+    content: true,
+    tags: true,
+    imageKey: true,
+    imageMimeType: true,
+    imageSize: true,
+    authorId: true,
+    destinationId: true,
+    _count: { select: { likes: true } },
+    createdAt: true,
+    updatedAt: true,
+    author: {
+        select: {
+            id: true,
+            userProfiles: {
+                select: {
+                    firstName: true,
+                    lastName: true,
+                },
+            },
+        },
+    },
+    destination: {
+        select: {
+            id: true,
+            slug: true,
+            name: true,
+            country: true,
+            subtitle: true,
+            attribution: true,
+        },
+    },
+} satisfies Prisma.PostSelect;
+
+type SelectedPost = Prisma.PostGetPayload<{
+    select: typeof postSelect;
+}>;
+
+function toPostResponse(post: SelectedPost) {
+    return {
+        id: post.id,
+        title: post.title,
+        content: post.content,
+        tags: post.tags,
+        likeCount: post._count.likes,
+        image: post.imageKey ? {
+            mimeType: post.imageMimeType,
+            size: post.imageSize,
+        } : null,
+        authorId: post.authorId,
+        destinationId: post.destinationId,
+        createdAt: post.createdAt,
+        updatedAt: post.updatedAt,
+        author: {
+            id: post.author.id,
+            firstName: post.author.userProfiles?.firstName ?? null,
+            lastName: post.author.userProfiles?.lastName ?? null,
+        },
+        destination: post.destination,
+    };
+}
+
+export function toPostListItem(post: SelectedPost) {
+    const { content, ...item } = toPostResponse(post);
+    return { ...item, excerpt: content.slice(0, 200) };
+}
+
+export async function createPost(
+    authorId: string,
+    input: PostCreateInput,
+) {
+    if (input.destinationId) {
+        await requireDestination(input.destinationId);
+    }
+
+    const place = input.placeId ? await prepareDestination(input.placeId) : undefined;
+    const tags = [...new Set([...extractPostTags(input.content), ...input.tags])];
+
+    try {
+        const post = await prisma.$transaction(async (tx) => {
+            const destinationId = place ? await resolveDestination(tx, place) : input.destinationId;
+
+            return tx.post.create({
+                data: {
+                    authorId,
+                    destinationId,
+                    title: input.title,
+                    content: input.content,
+                    tags,
+                },
+                select: postSelect,
+            });
+        });
+
+        return toPostResponse(post);
+    } catch (error) {
+        throw mapPostWriteError(error);
+    }
+}
+
+export async function getPosts(input: PostListInput) {
+    const where: Prisma.PostWhereInput = {};
+
+    if (input.q) {
+        where.OR = [
+            {
+                title: {
+                    contains: input.q,
+                    mode: "insensitive",
+                },
+            },
+            {
+                content: {
+                    contains: input.q,
+                    mode: "insensitive",
+                },
+            },
+        ];
+    }
+
+    if (input.destinationId) {
+        where.destinationId = input.destinationId;
+    }
+
+    if (input.authorId) {
+        where.authorId = input.authorId;
+    }
+
+    if (input.tag) {
+        where.tags = {
+            has: input.tag,
+        };
+    }
+
+    const [posts, total] = await prisma.$transaction([
+        prisma.post.findMany({
+            where,
+            select: postSelect,
+            orderBy: [
+                {
+                    createdAt: "desc",
+                },
+                {
+                    id: "desc",
+                },
+            ],
+            skip: (input.page - 1) * input.pageSize,
+            take: input.pageSize,
+        }),
+        prisma.post.count({
+            where,
+        }),
+    ], {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+
+    const items = posts.map(toPostListItem);
+
+    return {
+        items,
+        page: input.page,
+        pageSize: input.pageSize,
+        total,
+    };
+}
+
+export async function getPost(postId: string) {
+    const post = await prisma.post.findUnique({
+        where: {
+            id: postId,
+        },
+        select: postSelect,
+    });
+
+    if (!post) {
+        throw postNotFound();
+    }
+
+    return toPostResponse(post);
+}
+
+export async function updatePost(
+    postId: string,
+    authorId: string,
+    input: PostUpdateInput,
+) {
+    const current = await requirePostAuthor(postId, authorId);
+
+    if (input.destinationId) {
+        await requireDestination(input.destinationId);
+    }
+
+    const place = input.placeId ? await prepareDestination(input.placeId) : undefined;
+    const where: Prisma.PostWhereUniqueInput = { id: postId, authorId };
+    let tags: string[] | undefined;
+
+    if (input.content !== undefined || input.tags !== undefined) {
+        // Keep separately supplied legacy tags when only the text is edited.
+        const previousHashtags = new Set(extractPostTags(current.content));
+        const legacyTags = input.tags ?? current.tags.filter((tag) => !previousHashtags.has(tag));
+        tags = [...new Set([...extractPostTags(input.content ?? current.content), ...legacyTags])];
+
+        where.content = current.content;
+        where.tags = { equals: current.tags };
+    }
+
+    try {
+        const post = await prisma.$transaction(async (tx) => {
+            let destinationId = input.destinationId;
+
+            if (place) {
+                destinationId = await resolveDestination(tx, place);
+            } else if (input.placeId === null) {
+                destinationId = null;
+            }
+
+            return tx.post.update({
+                where,
+                data: {
+                    destinationId,
+                    title: input.title,
+                    content: input.content,
+                    tags,
+                },
+                select: postSelect,
+            });
+        });
+
+        return toPostResponse(post);
+    } catch (error) {
+        if (tags !== undefined && error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2025") {
+            await requireExistingPost(postId);
+
+            throw new AppError({
+                statusCode: 409,
+                code: "POST_CHANGED",
+                message: "The post changed during editing. Reload and try again.",
+            });
+        }
+
+        throw mapPostWriteError(error);
+    }
+}
+
+export async function deletePost(
+    postId: string,
+    authorId: string,
+    requestId?: string,
+) {
+    await requirePostAuthor(postId, authorId);
+
+    let deletedPost;
+
+    try {
+        deletedPost = await prisma.post.delete({
+            where: {
+                id: postId,
+                authorId,
+            },
+            select: {
+                imageKey: true,
+            },
+        });
+    } catch (error) {
+        throw mapPostWriteError(error);
+    }
+
+    if (deletedPost.imageKey) {
+        await cleanupImageObject(deletedPost.imageKey, requestId);
+    }
+
+    return {
+        result: "POST_DELETED",
+    };
+}
+
+async function requireDestination(destinationId: string): Promise<void> {
+    const destination = await prisma.destination.findUnique({
+        where: {
+            id: destinationId,
+        },
+        select: {
+            id: true,
+        },
+    });
+
+    if (!destination) {
+        throw new AppError({
+            statusCode: 404,
+            code: "DESTINATION_NOT_FOUND",
+            message: "Destination not found.",
+        });
+    }
+}
+
+async function requirePostAuthor(
+    postId: string,
+    authorId: string,
+) {
+    const post = await prisma.post.findUnique({
+        where: {
+            id: postId,
+        },
+        select: {
+            authorId: true,
+            content: true,
+            tags: true,
+        },
+    });
+
+    if (!post) {
+        throw postNotFound();
+    }
+
+    if (post.authorId !== authorId) {
+        throw new AppError({
+            statusCode: 403,
+            code: "POST_ACCESS_DENIED",
+            message: "You can only modify your own posts.",
+        });
+    }
+
+    return post;
+}
+
+export async function requireExistingPost(postId: string): Promise<void> {
+    const post = await prisma.post.findUnique({
+        where: { id: postId },
+        select: { id: true },
+    });
+
+    if (!post) {
+        throw postNotFound();
+    }
+}
+
+export function postNotFound(): AppError {
+    return new AppError({
+        statusCode: 404,
+        code: "POST_NOT_FOUND",
+        message: "Post not found.",
+    });
+}
+
+export function mapPostWriteError(error: unknown): unknown {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2025") {
+            return postNotFound();
+        }
+
+        if (error.code === "P2003") {
+            return new AppError({
+                statusCode: 409,
+                code: "POST_REFERENCE_CONFLICT",
+                message: "A related record changed or prevents this operation.",
+            });
+        }
+    }
+
+    return error;
+}

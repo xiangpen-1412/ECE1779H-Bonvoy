@@ -1,0 +1,267 @@
+.page {
+    max-width: 1160px;
+}
+
+.pageHeading {
+    margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: clamp(.9rem, 2.5vw, 1.7rem);
+}
+
+.groups {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.finder {
+    grid-column: 1;
+}
+
+.panel {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    padding: clamp(1rem, 2.5vw, 1.6rem);
+    background: var(--paper-light);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+}
+
+.panelHeading {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+}
+
+.panelIcon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--sage);
+    color: var(--forest);
+}
+
+.sectionTitle {
+    color: var(--deep);
+    font: 500 clamp(1.85rem, 3vw, 2.7rem)/1 var(--serif);
+    letter-spacing: -.05em;
+}
+
+.inlineForm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .55rem;
+}
+
+.personList {
+    min-width: 0;
+}
+
+.personRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    padding-block: .55rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.personRow:last-child {
+    border-bottom: 0;
+}
+
+.personLink {
+    display: inline-flex;
+    align-items: center;
+    gap: .58rem;
+    min-width: 0;
+    color: var(--deep);
+    font-weight: 650;
+}
+
+.personLink:hover {
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+
+.friendControls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.friendControls :global(.button),
+.personRow > :global(.button) {
+    padding-inline: .67rem;
+}
+
+.muted,
+.friendLabel {
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.friendLabel {
+    color: var(--forest);
+    font-weight: 650;
+}
+
+.requestSection {
+    display: grid;
+    gap: .22rem;
+    padding-block: .65rem;
+    border-top: 1px solid var(--line);
+}
+
+.requestSection h3 {
+    color: var(--forest);
+    font-size: 1rem;
+}
+
+.newGroup {
+    margin-left: auto;
+    flex: 0 0 auto;
+}
+
+.createForm,
+.groupContent,
+.groupConfirm {
+    display: grid;
+    gap: .75rem;
+}
+
+.createForm {
+    padding: .95rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+}
+
+.createForm :global(.field) textarea {
+    min-height: 72px;
+}
+
+.groupEmpty {
+    padding: 1.15rem;
+    border: 1px dashed #bdc8b9;
+    border-radius: 10px;
+    background: #f3f5eb;
+    color: var(--muted);
+}
+
+.groupList {
+    display: grid;
+    gap: .65rem;
+}
+
+.groupItem {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.groupSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .82rem 1rem;
+    border-radius: inherit;
+    cursor: pointer;
+    list-style: none;
+}
+
+.groupSummary::-webkit-details-marker {
+    display: none;
+}
+
+.groupSummary:hover {
+    background: #eef0e6;
+}
+
+.groupSummary strong,
+.groupSummary small {
+    display: block;
+}
+
+.groupSummary strong {
+    color: var(--deep);
+    font: 600 1.26rem/1.2 var(--serif);
+}
+
+.groupSummary small {
+    margin-top: .19rem;
+    color: var(--muted);
+    font-size: .82rem;
+}
+
+.groupSummary svg {
+    flex: 0 0 auto;
+    color: var(--forest);
+    transition: transform .18s ease;
+}
+
+.groupItem details[open] .groupSummary svg {
+    transform: rotate(180deg);
+}
+
+.groupContent {
+    margin-inline: 1rem;
+    padding-block: .8rem 1rem;
+    border-top: 1px solid var(--line);
+}
+
+.groupDescription {
+    white-space: pre-wrap;
+}
+
+.groupManage {
+    justify-self: start;
+    min-height: 44px;
+    padding-inline: 0;
+    border: none;
+    background: transparent;
+    color: var(--error);
+    font-size: .87rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .22em;
+}
+
+@media (max-width: 760px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+    }
+
+    .groups,
+    .finder {
+        grid-area: auto;
+    }
+}
+
+@media (max-width: 380px) {
+    .panelHeading {
+        gap: .45rem;
+    }
+
+    .panelIcon {
+        flex-basis: 32px;
+        height: 32px;
+    }
+
+    .newGroup {
+        padding-inline: .6rem;
+    }
+}

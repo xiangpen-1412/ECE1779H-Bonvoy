@@ -1,0 +1,171 @@
+"use client";
+
+import type { ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Heart, MessageCircle, Mountain } from "lucide-react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/component/auth/auth-provider";
+import { MatchBadge } from "@/features/taste/match-badge";
+import type { TasteItem } from "@/features/taste/taste-api";
+import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
+
+export function useViewerId() {
+    const { status, me } = useAuth();
+    return status === "authenticated" ? me?.user.id ?? null : null;
+}
+
+export function PersonAvatar({ person }: { person: Person }) {
+    return (
+        <span className="avatar" aria-hidden="true">
+            {(person.firstName ?? "").slice(0, 1).toUpperCase()}{(person.lastName ?? "").slice(0, 1).toUpperCase()}
+        </span>
+    );
+}
+
+export function LocalDate({ value }: { value: string }) {
+    const formatted = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+    return <time dateTime={value}>{formatted}</time>;
+}
+
+export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", className = "destination-picture" }: {
+    src: string | null;
+    alt: string;
+    sizes?: string;
+    className?: string;
+}) {
+    return (
+        <div className={className}>
+            {src ? <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)} /> : <Mountain size={36} aria-hidden="true" />}
+        </div>
+    );
+}
+
+export function CardsLoading({ count = 3, label }: { count?: number; label: string }) {
+    return <div className="destination-grid" role="status" aria-label={label}>
+        {Array.from({ length: count }, (_, index) => <div key={index} className="skeleton-card" aria-hidden="true" />)}
+    </div>;
+}
+
+export function FailureNotice({ children, retry }: { children: ReactNode; retry?: () => void }) {
+    return <div className="empty-panel" role="alert">
+        <p className="field-error">{children}</p>
+        {retry && <button className="button button-secondary" type="button" onClick={retry}>Try again</button>}
+    </div>;
+}
+
+export function MoreButton({ busy, action, label = "Load more" }: { busy: boolean; action: () => void; label?: string }) {
+    return <div className="more-row">
+        <button className="button button-secondary" type="button" disabled={busy} onClick={action}>{busy ? "Loading…" : label}</button>
+    </div>;
+}
+
+export function DestinationCard({ destination, taste }: { destination: Destination; taste?: TasteItem }) {
+    return <Link className="destination-card" href={"/destinations/" + destination.id}>
+        <Picture src={destination.coverImagePath} alt="" />
+        <div>
+            <p className="eyebrow">{destination.country}</p>
+            <h3>{destination.name}</h3>
+            {taste && <MatchBadge item={taste} showUnrated />}
+        </div>
+    </Link>;
+}
+
+export function LikeButton({ post }: { post: Post }) {
+    const viewerId = useViewerId();
+    const { status } = useAuth();
+    const pathname = usePathname();
+    const queryClient = useQueryClient();
+    const queryKey = ["account", viewerId, "liked", post.id];
+    const like = useQuery({ queryKey, queryFn: ({ signal }) => travelApi.liked(post.id, signal), enabled: Boolean(viewerId) });
+    const liked = like.data?.liked ?? false;
+    const mutation = useMutation({
+        mutationFn: () => travelApi.setLiked(post.id, !liked),
+        onSuccess: async (state) => {
+            queryClient.setQueryData(queryKey, state);
+            await refreshPosts(queryClient);
+        },
+    });
+
+    if (!viewerId) {
+        const Icon = <><Heart size={17} aria-hidden="true" /> {post.likeCount}</>;
+        if (status === "loading") return <button className="button button-secondary" type="button" disabled aria-label="Sign in to like this post">{Icon}</button>;
+        return <Link className="button button-secondary" href={"/login?redirect=" + encodeURIComponent(pathname)} aria-label={"Sign in to like this post. " + post.likeCount + " likes"}>{Icon}</Link>;
+    }
+
+    return <>
+        <button className={"button button-secondary" + (liked ? " liked" : "")} type="button" aria-pressed={liked}
+            aria-label={post.likeCount + " likes"} disabled={!like.data || mutation.isPending} onClick={() => mutation.mutate()}>
+            <Heart size={17} fill={liked ? "currentColor" : "none"} aria-hidden="true" /> {post.likeCount}
+        </button>
+        {like.isError && <button type="button" className="text-link" onClick={() => void like.refetch()}>Retry like status</button>}
+        {mutation.isError && <span className="field-error" role="alert">{describeFailure(mutation.error, "Could not update your like.")}</span>}
+    </>;
+}
+
+export function usePostImage(postId: string, image: Post["image"]) {
+    const viewerId = useViewerId();
+    return useQuery({
+        queryKey: ["account", viewerId, "post-image", postId],
+        queryFn: ({ signal }) => travelApi.imageUrl(postId, signal),
+        enabled: Boolean(viewerId && image),
+        staleTime: 4 * 60_000,
+        refetchInterval: 4 * 60_000,
+    });
+}
+
+function PostCard({ post }: { post: Post }) {
+    const href = "/posts/" + post.id;
+    const image = usePostImage(post.id, post.image);
+
+    return <article className="post-card">
+        <Link href={href} aria-label={"Read " + post.title}>
+            <Picture className="post-picture" src={image.data?.url ?? post.destination?.coverImagePath ?? null}
+                alt="" sizes="(max-width: 660px) 100vw, 50vw" />
+        </Link>
+        <div className="post-card-content">
+            <div className="post-meta">
+                <PersonAvatar person={post.author} />
+                <Link href={"/authors/" + post.author.id}>{[post.author.firstName, post.author.lastName].filter(Boolean).join(" ") || "Traveler"}</Link>
+                <LocalDate value={post.createdAt} />
+            </div>
+            <h3><Link href={href}>{post.title}</Link></h3>
+            <p className="post-card-caption">{post.caption}</p>
+            <div className="post-actions">
+                <LikeButton post={post} />
+                <Link href={href + "#comments"} className="button button-secondary" aria-label="Open comments">
+                    <MessageCircle size={17} aria-hidden="true" />
+                </Link>
+            </div>
+        </div>
+    </article>;
+}
+
+export function PostFeed({ destinationId, authorId, q, tag, limit = 12 }: { destinationId?: string; authorId?: string; q?: string; tag?: string; limit?: number }) {
+    const viewerId = useViewerId();
+    const { status } = useAuth();
+    const posts = useInfiniteQuery({
+        queryKey: [...postKey(viewerId, "feed"), destinationId ?? null, authorId ?? null, q ?? null, tag ?? null, limit],
+        initialPageParam: null as string | null,
+        queryFn: ({ pageParam, signal }) => travelApi.posts({ destinationId, authorId, q, tag, limit, cursor: pageParam }, signal),
+        getNextPageParam: page => page.nextCursor ?? undefined,
+        enabled: Boolean(viewerId),
+    });
+    const list = posts.data?.pages.flatMap(page => page.items) ?? [];
+
+    if (status === "loading") return <CardsLoading count={2} label="Loading travel stories" />;
+    if (!viewerId) return <div className="empty-panel"><Link className="text-link" href="/login">Sign in to see travel stories</Link></div>;
+    if (posts.isPending) return <CardsLoading count={2} label="Loading travel stories" />;
+    if (posts.isError && !posts.data) return <FailureNotice retry={() => void posts.refetch()}>Travel stories couldn’t be loaded.</FailureNotice>;
+    if (!list.length) return <div className="empty-panel">
+        <p>No stories match this view.</p>
+        <Link className="button button-primary" href={destinationId ? "/posts/new?destination=" + encodeURIComponent(destinationId) : "/posts/new"}>Write a post</Link>
+    </div>;
+
+    return <>
+        <div className="journal-grid">{list.map(post => <PostCard key={post.id} post={post} />)}</div>
+        {posts.isFetchNextPageError && <FailureNotice>Could not load more stories.</FailureNotice>}
+        {posts.hasNextPage && <MoreButton busy={posts.isFetchingNextPage} action={() => void posts.fetchNextPage()} />}
+    </>;
+}
