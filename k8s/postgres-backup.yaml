@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: bonvoy
+spec:
+  schedule: "0 5 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          volumes:
+            - name: backup
+              emptyDir: {}
+          initContainers:
+            - name: dump
+              image: postgres:16
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credentials
+                      key: POSTGRES_PASSWORD
+              command: ["pg_dump", "-h", "postgres", "-U", "bonvoy", "-d", "bonvoy", "-Fc", "-f", "/backup/bonvoy.dump"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.17.49
+              envFrom:
+                - secretRef:
+                    name: backup-spaces
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  # One private snapshot per weekday, replaced after a successful upload.
+                  key="postgres-backups/bonvoy-$(date -u +%u).dump"
+                  aws --endpoint-url "$SPACES_ENDPOINT" s3 cp /backup/bonvoy.dump "s3://$SPACES_BUCKET/$key" --acl private --no-progress
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true

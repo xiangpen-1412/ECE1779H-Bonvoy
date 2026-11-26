@@ -1,0 +1,61 @@
+name: Deploy Bonvoy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: bonvoy-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKEND_IMAGE: ghcr.io/xiangpen-1412/ece1779h-bonvoy-backend:${{ github.sha }}
+      FRONTEND_IMAGE: ghcr.io/xiangpen-1412/ece1779h-bonvoy-frontend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build both images
+        run: |
+          docker build -t "$BACKEND_IMAGE" ./backend
+          docker build -t "$FRONTEND_IMAGE" ./frontend
+
+      - name: Publish to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$BACKEND_IMAGE"
+          docker push "$FRONTEND_IMAGE"
+
+      - name: Deploy to Kubernetes
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          export KUBECONFIG="$RUNNER_TEMP/bonvoy.kubeconfig"
+          umask 077
+          printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
+
+          # Apply pending migrations before serving the new backend, as in Compose.
+          kubectl -n bonvoy patch deployment backend --patch "
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: backend
+                      image: $BACKEND_IMAGE
+                      command: [sh, -c, 'npm run db:deploy && exec npm start']"
+          kubectl -n bonvoy rollout status deployment/backend --timeout=5m
+
+          kubectl -n bonvoy set image deployment/frontend frontend="$FRONTEND_IMAGE"
+          kubectl -n bonvoy rollout status deployment/frontend --timeout=5m
