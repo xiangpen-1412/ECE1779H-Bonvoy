@@ -34,9 +34,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$BACKEND_IMAGE"
-          docker push "$FRONTEND_IMAGE"
+          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+            printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker push --platform linux/amd64 "$image"
+          done
 
       - name: Deploy to Kubernetes
         env:
