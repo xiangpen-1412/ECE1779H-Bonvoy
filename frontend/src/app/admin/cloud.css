@@ -45,6 +45,17 @@
 .cloud-scale { display: flex; flex-direction: column; justify-content: space-between; min-width: 1.5rem; }
 .cloud-chart figcaption { display: flex; justify-content: space-between; margin: .55rem 0 0 2.5rem; }
 .cloud-scroll { overflow-x: auto; }
+.cloud-disclosure { display: inline-flex; align-items: center; gap: .55rem; padding: .3rem 0; border: 0; background: none; color: var(--forest); font: inherit; font-weight: 650; cursor: pointer; }
+.cloud-disclosure::before { content: ""; width: .42rem; height: .42rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.cloud-disclosure[aria-expanded="true"]::before { transform: rotate(45deg); }
+.cloud-disclosure:hover { text-decoration: underline; text-underline-offset: .2em; }
+.cloud-history-toggle { margin-top: .5rem; }
+.cloud-table td.cloud-pods { padding: .8rem 1rem; text-align: left; background: var(--paper-light); overflow-wrap: anywhere; }
+.cloud-pods dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem 1rem; margin: .55rem 0 0; font-size: .9rem; }
+.cloud-pods dt, .cloud-table caption { color: var(--muted); }
+.cloud-pods dd { margin: 0; }
+.cloud-pods div + div { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+.cloud-table caption { text-align: left; font-size: .85rem; padding-bottom: .3rem; }
 body:has(.cloud-page) .site-footer { display: none; }
 @media (max-width: 760px) {
     .cloud-columns { grid-template-columns: 1fr; gap: 1.5rem; }

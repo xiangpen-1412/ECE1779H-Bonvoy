@@ -7,13 +7,20 @@ import { useCloudRequest } from "./admin-session";
 
 export type Overview = {
     checkedAt: string;
-    services: { name: string; ready: number | null; desired: number | null }[];
+    services: {
+        name: string; ready: number | null; desired: number | null;
+        pods: { name: string; node: string | null; startedAt: string | null; restarts: number | null }[] | null;
+    }[];
     databaseOk: boolean;
     releases: { frontend: string | null; backend: string | null };
     backup: {
         schedule: string | null; timeZone: string | null; lastSuccess: string | null;
         lastScheduled: string | null; suspended: boolean | null;
         volumePhase: string | null; volumeCapacity: string | null;
+        history: {
+            name: string; status: "Succeeded" | "Failed" | "Running" | "Pending";
+            startedAt: string | null; finishedAt: string | null; durationSeconds: number | null;
+        }[] | null;
     };
     insightsUrl: string;
     actionsUrl: string;
@@ -24,6 +31,7 @@ export type Requests = {
     requests: number; serverErrors: number; meanMs: number | null;
     minutes: { minute: string; requests: number }[];
     endpoints: { method: string; route: string; requests: number; serverErrors: number; meanMs: number }[];
+    recentFailures: { time: string; method: string; route: string; status: number; durationMs: number }[];
 };
 
 export function useAdminOverview() {
@@ -57,7 +65,7 @@ export function CloudStatus({ error, retry }: { error: unknown; retry: () => voi
 }
 
 const timestamp = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
 export function utc(value: string) {

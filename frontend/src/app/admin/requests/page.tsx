@@ -28,7 +28,7 @@ function RequestChart({ minutes }: { minutes: Requests["minutes"] }) {
 export default function CloudRequests() {
     const query = useAdminRequests();
     if (query.error || !query.data) return <CloudStatus error={query.error} retry={query.refetch} />;
-    const { asOf, windowMinutes, requests, serverErrors, meanMs, minutes, endpoints } = query.data;
+    const { asOf, windowMinutes, requests, serverErrors, meanMs, minutes, endpoints, recentFailures } = query.data;
     return (
         <>
             <div className="cloud-title"><div><h1>API requests</h1><p>Current backend instance · Last {windowMinutes} minutes</p></div>
@@ -39,6 +39,19 @@ export default function CloudRequests() {
                 <div><dt>Mean duration</dt><dd>{duration(meanMs)}</dd></div>
             </dl>
             <section className="cloud-report"><h2>Requests per minute</h2><RequestChart minutes={minutes} /></section>
+            <section className="cloud-report"><h2>Recent failed requests</h2>
+                {recentFailures == null ? <p>Failure details unavailable.</p> : recentFailures.length === 0 ?
+                    <p>No failed requests in the last {windowMinutes} minutes.</p> :
+                    <div className="cloud-scroll"><table className="cloud-table">
+                        <caption>Latest 4xx and 5xx responses · Up to 50</caption>
+                        <thead><tr><th>Time (UTC)</th><th>Method and route</th><th>Status</th><th>Duration</th></tr></thead>
+                        <tbody>{recentFailures.map((failure, index) => <tr key={failure.time + "-" + index}>
+                            <td><time dateTime={failure.time}>{failure.time.slice(11, 19)}</time></td>
+                            <th scope="row"><code>{failure.method} {failure.route}</code></th>
+                            <td>{failure.status}</td><td>{duration(failure.durationMs)}</td>
+                        </tr>)}</tbody>
+                    </table></div>}
+            </section>
             <section className="cloud-report"><h2>By endpoint</h2>
                 {endpoints.length ? <div className="cloud-scroll"><table className="cloud-table">
                     <thead><tr><th>Method and route</th><th>Requests</th><th>5xx</th><th>Mean</th></tr></thead>
