@@ -1,0 +1,87 @@
+import type { NextFunction, Request, Response } from "express";
+
+const minuteMs = 60_000;
+const windowMinutes = 15;
+
+type RouteStats = {
+    method: string;
+    route: string;
+    requests: number;
+    serverErrors: number;
+    durationMs: number;
+};
+
+const buckets = new Map<number, Map<string, RouteStats>>();
+
+function emptyStats(method: string, route: string): RouteStats {
+    return { method, route, requests: 0, serverErrors: 0, durationMs: 0 };
+}
+
+export function recordApiRequest(req: Request, res: Response, next: NextFunction) {
+    const path = req.path.toLowerCase();
+    if (path === "/admin" || path.startsWith("/admin/")) return next();
+
+    const started = performance.now();
+    const group = path.split("/")[1];
+    const prefix = path === "/taste/comparisons" || path.startsWith("/taste/comparisons/")
+        ? "/api/taste/comparisons" : `/api/${group}`;
+
+    res.once("finish", () => {
+        const minute = Math.floor(Date.now() / minuteMs);
+        for (const oldMinute of buckets.keys()) {
+            if (oldMinute <= minute - windowMinutes) buckets.delete(oldMinute);
+        }
+        const bucket = buckets.get(minute) ?? new Map<string, RouteStats>();
+        buckets.set(minute, bucket);
+
+        // The matched Express template contains :id, so actual IDs and query strings stay private.
+        const template = req.route?.path;
+        const route = typeof template === "string" ? (prefix + template).replace(/\/$/, "") : "(unmatched)";
+        const key = `${req.method} ${route}`;
+        const stats = bucket.get(key) ?? emptyStats(req.method, route);
+        stats.requests++;
+        if (res.statusCode >= 500) stats.serverErrors++;
+        stats.durationMs += performance.now() - started;
+        bucket.set(key, stats);
+    });
+    next();
+}
+
+export function getRequestMetrics() {
+    const asOf = new Date();
+    const now = Math.floor(asOf.getTime() / minuteMs);
+    const oldest = now - windowMinutes + 1;
+    const minutes = [];
+    const totals = new Map<string, RouteStats>();
+    let requests = 0;
+    let serverErrors = 0;
+    let totalMs = 0;
+
+    for (let minute = oldest; minute <= now; minute++) {
+        let count = 0;
+        for (const [key, stats] of buckets.get(minute) ?? []) {
+            const total = totals.get(key) ?? emptyStats(stats.method, stats.route);
+            total.requests += stats.requests;
+            total.serverErrors += stats.serverErrors;
+            total.durationMs += stats.durationMs;
+            totals.set(key, total);
+            count += stats.requests;
+            serverErrors += stats.serverErrors;
+            totalMs += stats.durationMs;
+        }
+        minutes.push({ minute: new Date(minute * minuteMs).toISOString(), requests: count });
+        requests += count;
+    }
+
+    const endpoints = [...totals.values()]
+        .sort((a, b) => b.requests - a.requests)
+        .map(({ method, route, requests, serverErrors, durationMs }) => ({
+            method, route, requests, serverErrors, meanMs: Math.round(durationMs / requests),
+        }));
+
+    return {
+        since: new Date(oldest * minuteMs).toISOString(), asOf: asOf.toISOString(), windowMinutes,
+        requests, serverErrors, meanMs: requests ? Math.round(totalMs / requests) : null,
+        minutes, endpoints,
+    };
+}

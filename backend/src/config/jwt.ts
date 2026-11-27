@@ -21,5 +21,6 @@ export const jwtConfig = {
     key: Buffer.from(secretHex, "hex"),
     issuer,
     audience,
+    adminAudience: `${audience}:admin`,
     accessTokenTtlSeconds: 15 * 60,
 };

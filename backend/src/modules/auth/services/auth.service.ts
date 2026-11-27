@@ -6,8 +6,9 @@ import type { VerifiedAccessToken } from "../security/access-token.js";
 
 export async function authenticateAccessToken(
     token: string,
+    audience?: string,
 ): Promise<VerifiedAccessToken> {
-    const identity = await verifyAccessToken(token);
+    const identity = await verifyAccessToken(token, audience);
 
     const session = await prisma.authSession.findUnique({
         where: {

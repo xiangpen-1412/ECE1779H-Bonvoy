@@ -9,6 +9,8 @@ import { requestBasicGuard } from "./middleware/request-basic-guard.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import {httpConfig} from "./config/http.js";
 import {authRouter} from "./modules/auth/auth.routes.js";
+import { adminRouter } from "./modules/admin/admin.route.js";
+import { recordApiRequest } from "./modules/admin/requests.service.js";
 import { authorRouter } from "./modules/user/author.route.js";
 import { circleRouter } from "./modules/circle/circle.route.js";
 import {userRouter} from "./modules/user/user.route.js";
@@ -28,6 +30,7 @@ if (!frontendOrigin) {
 export const app = express();
 
 app.use(requestIdMiddleware);
+app.use("/api", recordApiRequest);
 
 app.use(helmet());
 
@@ -69,6 +72,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
 app.use("/api", requireAuth, (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();

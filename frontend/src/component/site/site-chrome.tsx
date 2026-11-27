@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Bookmark, MessageCircle, Compass, House, PenLine, Sparkles, UserRound, UsersRound } from "lucide-react";
 import { useAuth } from "@/component/auth/auth-provider";
 
-function Brand() {
+export function Brand() {
     return (
         <Link className="wordmark" href="/" aria-label="Bonvoy home">
             <Image src="/mountains.svg" width={42} height={28} alt="" priority />
@@ -75,7 +75,9 @@ function Navigation({ pathname }: { pathname: string }) {
 }
 
 function RouteNavigation() {
-    return <Navigation pathname={usePathname()} />;
+    const pathname = usePathname();
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+    return <Navigation pathname={pathname} />;
 }
 
 export function SiteNavigation() {

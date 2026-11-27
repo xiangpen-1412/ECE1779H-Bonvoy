@@ -1,12 +1,21 @@
 import type {NextFunction, Request, Response,} from "express";
 
+import { jwtConfig } from "../config/jwt.js";
 import {AppError} from "../common/errors/app-error.js";
 import {authenticateAccessToken} from "../modules/auth/services/auth.service.js";
 
-export async function requireAuth(
+export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+    return authenticateRequest(req, next, jwtConfig.audience);
+}
+
+export function requireAdminAuth(req: Request, _res: Response, next: NextFunction) {
+    return authenticateRequest(req, next, jwtConfig.adminAudience);
+}
+
+async function authenticateRequest(
     req: Request,
-    _res: Response,
     next: NextFunction,
+    audience: string,
 ): Promise<void> {
     try {
         const authorization = req.get("Authorization");
@@ -32,7 +41,7 @@ export async function requireAuth(
             });
         }
 
-        req.auth = await authenticateAccessToken(token);
+        req.auth = await authenticateAccessToken(token, audience);
 
         next();
     } catch (error) {

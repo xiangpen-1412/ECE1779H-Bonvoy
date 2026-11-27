@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { AppError } from "../../../common/errors/app-error.js";
+import { jwtConfig } from "../../../config/jwt.js";
 import { authConfig } from "../../../config/auth.js";
 import { prisma } from "../../../lib/prisma.js";
 
@@ -17,7 +18,7 @@ import {
     hashOpaqueToken,
 } from "../security/opaque-token.js";
 
-export async function login(input: LoginInput) {
+export async function login(input: LoginInput, purpose: "user" | "admin" = "user") {
     const normalizedEmail = input.email.trim().toLowerCase();
 
     const user = await prisma.authUser.findUnique({
@@ -89,14 +90,23 @@ export async function login(input: LoginInput) {
         });
     }
 
+    const adminLogin = purpose === "admin";
+    if (adminLogin && user.id !== process.env.ADMIN_USER_ID) {
+        throw new AppError({
+            statusCode: 403, code: "ADMIN_ACCESS_DENIED", message: "This account cannot view the cloud dashboard.",
+        });
+    }
+
     const sessionId = randomUUID();
 
     const refreshToken = generateOpaqueToken();
     const refreshTokenHash = hashOpaqueToken(refreshToken);
 
-    const sessionTtlSeconds = input.rememberMe
+    let sessionTtlSeconds = input.rememberMe
         ? authConfig.rememberedSessionTtlSeconds
         : authConfig.sessionTtlSeconds;
+
+    if (adminLogin) sessionTtlSeconds = jwtConfig.accessTokenTtlSeconds;
 
     const issuedAt = new Date();
     const expiresAt = new Date(
@@ -106,7 +116,7 @@ export async function login(input: LoginInput) {
     const issuedAccessToken = await issueAccessToken({
         userId: user.id,
         sessionId,
-    });
+    }, adminLogin ? jwtConfig.adminAudience : jwtConfig.audience);
 
     const safeUser = await prisma.$transaction(async (tx) => {
         const updateResult = await tx.authUser.updateMany({

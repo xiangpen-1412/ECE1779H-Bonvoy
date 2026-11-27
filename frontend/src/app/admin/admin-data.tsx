@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { isApiError } from "@/lib/api/api-erros";
+import { useCloudRequest } from "./admin-session";
+
+export type Overview = {
+    checkedAt: string;
+    services: { name: string; ready: number | null; desired: number | null }[];
+    databaseOk: boolean;
+    releases: { frontend: string | null; backend: string | null };
+    backup: {
+        schedule: string | null; timeZone: string | null; lastSuccess: string | null;
+        lastScheduled: string | null; suspended: boolean | null;
+        volumePhase: string | null; volumeCapacity: string | null;
+    };
+    insightsUrl: string;
+    actionsUrl: string;
+};
+
+export type Requests = {
+    since: string; asOf: string; windowMinutes: number;
+    requests: number; serverErrors: number; meanMs: number | null;
+    minutes: { minute: string; requests: number }[];
+    endpoints: { method: string; route: string; requests: number; serverErrors: number; meanMs: number }[];
+};
+
+export function useAdminOverview() {
+    const read = useCloudRequest();
+    return useQuery({
+        queryKey: ["admin", "overview"],
+        queryFn: ({ signal }) => read<Overview>("overview", signal),
+        refetchInterval: 30000,
+    });
+}
+
+export function useAdminRequests() {
+    const read = useCloudRequest();
+    return useQuery({
+        queryKey: ["admin", "requests"],
+        queryFn: ({ signal }) => read<Requests>("requests", signal),
+        refetchInterval: 30000,
+    });
+}
+
+export function CloudStatus({ error, retry }: { error: unknown; retry: () => void }) {
+    if (isApiError(error) && error.status === 403) {
+        return <div className="notice" role="alert"><strong>Administrator access required</strong>
+            <p>Your Bonvoy account does not have access to this dashboard.</p><Link href="/">Return to Bonvoy →</Link></div>;
+    }
+    if (error) {
+        return <div className="notice" role="alert"><p>Cloud data could not be loaded.</p>
+            <button type="button" className="button button-secondary" onClick={retry}>Try again</button></div>;
+    }
+    return <p role="status">Loading cloud data…</p>;
+}
+
+const timestamp = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+export function utc(value: string) {
+    return timestamp.format(new Date(value)) + " UTC";
+}
+
+export function duration(value: number | null) {
+    return value === null ? "—" : value.toLocaleString() + " ms";
+}

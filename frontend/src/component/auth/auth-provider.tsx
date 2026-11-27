@@ -2,12 +2,14 @@
 
 import {
     createContext,
+    Suspense,
     useEffect,
     useState,
     useContext,
     useCallback,
     type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { listenSessionInvalid } from "@/lib/session/session-events";
@@ -34,6 +36,15 @@ type AuthContextValue = {
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
+
+function RestoreCustomerSession({ restore }: { restore: () => Promise<void> }) {
+    const pathname = usePathname();
+    const admin = pathname === "/admin" || pathname.startsWith("/admin/");
+    useEffect(() => {
+        if (!admin) void restore();
+    }, [admin, restore]);
+    return null;
+}
 
 export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
     const queryClient = useQueryClient();
@@ -115,13 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
     }
     
     useEffect(() => {
-        const unsubscribe = listenSessionInvalid(resetAuthState);
-        
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void restoreSession();
-        
-        return unsubscribe;
-    }, [resetAuthState, restoreSession]);
+        return listenSessionInvalid(resetAuthState);
+    }, [resetAuthState]);
     
     const value: AuthContextValue = {
         me,
@@ -135,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
     
     return (
         <AuthContext.Provider value={value}>
+            <Suspense fallback={null}><RestoreCustomerSession restore={restoreSession} /></Suspense>
             {children}
         </AuthContext.Provider>
     )
