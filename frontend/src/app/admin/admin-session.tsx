@@ -22,7 +22,7 @@ async function adminRequest<T>(path: string, options: RequestInit) {
     return body.data;
 }
 
-type ReadCloud = <T>(path: "overview" | "requests", signal: AbortSignal) => Promise<T>;
+type ReadCloud = <T>(path: string, signal: AbortSignal) => Promise<T>;
 const CloudRequest = createContext<ReadCloud | null>(null);
 
 export function useCloudRequest() {
@@ -64,7 +64,7 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
 
 function SignedIn({ token, onExpire, children }: { token: string; onExpire: () => void; children: ReactNode }) {
     const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: (count, error) => shouldRetryQuery(error, count) } } }));
-    async function read<T>(path: "overview" | "requests", signal: AbortSignal) {
+    async function read<T>(path: string, signal: AbortSignal) {
         try {
             return await adminRequest<T>(path, { signal, headers: { Authorization: "Bearer " + token } });
         } catch (error) {

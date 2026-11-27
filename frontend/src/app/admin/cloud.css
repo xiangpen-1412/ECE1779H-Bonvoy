@@ -1,4 +1,4 @@
-.cloud-nav, .cloud-brand, .cloud-nav nav, .cloud-title, .cloud-strip {
+.cloud-nav, .cloud-brand, .cloud-nav nav, .cloud-title {
     display: flex;
     align-items: center;
 }
@@ -33,9 +33,7 @@
 .cloud-ok::before { display: inline-block; content: ""; width: .48em; height: .48em; border-radius: 50%; background: #51765a; margin-right: .45em; vertical-align: .12em; }
 .cloud-connection { margin-top: 1rem; }
 .cloud-connection strong { margin-left: .65rem; }
-.cloud-strip { flex-wrap: wrap; gap: .6rem 1.6rem; border-top: 1px solid var(--line); margin-top: 2.4rem; padding-top: 1.25rem; }
-.cloud-strip h2, .cloud-totals dd { margin: 0; }
-.cloud-strip .cloud-link { margin-left: auto; }
+.cloud-totals dd { margin: 0; }
 .cloud-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0; padding-top: 1rem; border-top: 1px solid var(--line); }
 .cloud-totals dt { color: var(--muted); font-size: .9rem; }
 .cloud-totals dd { font-size: clamp(1.8rem, 3.8vw, 3rem); margin-top: .25rem; }
@@ -49,7 +47,6 @@
 .cloud-disclosure::before { content: ""; width: .42rem; height: .42rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 .cloud-disclosure[aria-expanded="true"]::before { transform: rotate(45deg); }
 .cloud-disclosure:hover { text-decoration: underline; text-underline-offset: .2em; }
-.cloud-history-toggle { margin-top: .5rem; }
 .cloud-request-row { cursor: pointer; }
 .cloud-request-row:hover, .cloud-request-row:focus-within { background: var(--paper-light); }
 .cloud-table td.cloud-detail { padding: .8rem 1rem; text-align: left; background: var(--paper-light); overflow-wrap: anywhere; }
@@ -58,6 +55,21 @@
 .cloud-detail dd { margin: 0; }
 .cloud-detail div + div { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .8rem; }
 .cloud-table caption { text-align: left; font-size: .85rem; padding-bottom: .3rem; }
+.cloud-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1rem; }
+.cloud-filters .field { flex: 1 1 8rem; }
+.cloud-sample, .cloud-pager { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; color: var(--muted); font-size: .85rem; }
+.cloud-sample { margin: 1rem 0; }
+.cloud-pager { justify-content: flex-end; margin-top: .8rem; }
+.cloud-pager .button { min-height: 2rem; padding: .2rem .65rem; font-size: .85rem; }
+.cloud-routes { table-layout: fixed; }
+.cloud-route-column { width: 50%; }
+.cloud-routes .cloud-disclosure { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.cloud-routes .cloud-disclosure::before { flex-shrink: 0; }
+.cloud-log { min-width: 40rem; font-size: .9rem; }
+.cloud-log caption { font-weight: 650; }
+.cloud-log th { font-weight: 550; }
+.cloud-log td { vertical-align: top; }
+.cloud-source { margin-top: 1.25rem; color: var(--muted); font-size: .8rem; }
 body:has(.cloud-page) .site-footer { display: none; }
 @media (max-width: 760px) {
     .cloud-columns { grid-template-columns: 1fr; gap: 1.5rem; }
@@ -65,6 +77,5 @@ body:has(.cloud-page) .site-footer { display: none; }
     .cloud-nav { gap: .2rem 1.5rem; flex-wrap: wrap; padding-block: .65rem 0; }
     .cloud-nav nav a { padding-block: .6rem; }
     .cloud-title { margin-bottom: 1.5rem; }
-    .cloud-strip .cloud-link { margin-left: 0; }
     .cloud-table th, .cloud-table td { padding-inline: .35rem; }
 }

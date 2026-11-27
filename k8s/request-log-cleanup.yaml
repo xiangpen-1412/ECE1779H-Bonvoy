@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: request-log-cleanup
+  namespace: bonvoy
+spec:
+  schedule: "30 4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: cleanup
+              image: postgres:16
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-credentials
+                      key: POSTGRES_PASSWORD
+              command: ["psql", "-X", "-h", "postgres", "-U", "bonvoy", "-d", "bonvoy", "-v", "ON_ERROR_STOP=1", "-c"]
+              args:
+                - "DELETE FROM api_request_logs WHERE completed_at < CURRENT_TIMESTAMP - INTERVAL '7 days'"

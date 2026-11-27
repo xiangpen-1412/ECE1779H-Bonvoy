@@ -1,0 +1,14 @@
+model ApiRequestLog {
+    id          String   @id @default(uuid()) @db.Uuid
+    completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz(3)
+    method      String
+    route       String
+    status      Int      @db.SmallInt
+    durationMs  Int      @map("duration_ms")
+    userId      String?  @map("user_id") @db.Uuid
+    ip          String?  @db.VarChar(45)
+
+    @@index([completedAt])
+    @@index([method, route, completedAt, id])
+    @@map("api_request_logs")
+}

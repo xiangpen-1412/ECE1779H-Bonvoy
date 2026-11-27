@@ -10,7 +10,7 @@ import { requestIdMiddleware } from "./middleware/request-id.js";
 import {httpConfig} from "./config/http.js";
 import {authRouter} from "./modules/auth/auth.routes.js";
 import { adminRouter } from "./modules/admin/admin.route.js";
-import { recordApiRequest } from "./modules/admin/requests.service.js";
+import { mountMonitoredRouter, recordApiRequest } from "./modules/admin/requests.service.js";
 import { authorRouter } from "./modules/user/author.route.js";
 import { circleRouter } from "./modules/circle/circle.route.js";
 import {userRouter} from "./modules/user/user.route.js";
@@ -71,22 +71,22 @@ app.get("/health", (_req, res) => {
     });
 });
 
-app.use("/api/auth", authRouter);
+mountMonitoredRouter(app, "/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api", requireAuth, (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
 });
 
-app.use("/api/user", userRouter);
-app.use("/api/user", authorRouter);
-app.use("/api/destinations", destinationRouter);
-app.use("/api/places", placeRouter);
-app.use("/api/posts", postRouter);
-app.use("/api/comments", commentRouter);
-app.use("/api/circles", circleRouter);
-app.use("/api/taste/comparisons", comparisonRouter);
-app.use("/api/taste", tasteRouter);
+mountMonitoredRouter(app, "/api/user", userRouter);
+mountMonitoredRouter(app, "/api/user", authorRouter);
+mountMonitoredRouter(app, "/api/destinations", destinationRouter);
+mountMonitoredRouter(app, "/api/places", placeRouter);
+mountMonitoredRouter(app, "/api/posts", postRouter);
+mountMonitoredRouter(app, "/api/comments", commentRouter);
+mountMonitoredRouter(app, "/api/circles", circleRouter);
+mountMonitoredRouter(app, "/api/taste/comparisons", comparisonRouter);
+mountMonitoredRouter(app, "/api/taste", tasteRouter);
 
 app.use("/api", (_req, _res, next) => {
     next(new AppError({

@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { CloudStatus, duration, useAdminOverview, useAdminRequests, utc, type Overview } from "./admin-data";
+import { CloudStatus, useAdminOverview, utc, type Overview } from "./admin-data";
 
 function version(tag: string | null) {
     if (!tag) return "Unavailable";
@@ -61,8 +60,6 @@ function BackupHistory({ history }: { history: Overview["backup"]["history"] }) 
 
 export default function CloudOverview() {
     const overview = useAdminOverview();
-    const traffic = useAdminRequests();
-    const [showHistory, setShowHistory] = useState(false);
     if (overview.error || !overview.data) return <CloudStatus error={overview.error} retry={overview.refetch} />;
     const { checkedAt, services, databaseOk, releases, backup, insightsUrl, actionsUrl } = overview.data;
     return (
@@ -72,7 +69,7 @@ export default function CloudOverview() {
                 <section>
                     <h2>Service health</h2>
                     <table className="cloud-table">
-                        <thead><tr><th>Service</th><th>Status</th><th>Instances</th></tr></thead>
+                        <thead><tr><th>Service</th><th>Status</th><th>Replicas (ready/desired)</th></tr></thead>
                         <tbody>{services.map(service => <ServiceRow key={service.name} service={service} checkedAt={checkedAt} />)}</tbody>
                     </table>
                     <p className="cloud-connection">Database connection <strong>{databaseOk ? "OK" : "Unavailable"}</strong></p>
@@ -91,20 +88,11 @@ export default function CloudOverview() {
                             <dt>Backup schedule</dt><dd>{backup.suspended ? "Paused" : [backup.schedule, backup.timeZone].filter(Boolean).join(" · ") || "Unavailable"}</dd>
                             <dt>Last successful backup</dt><dd>{backup.lastSuccess ? utc(backup.lastSuccess) : "No result available"}</dd>
                             <dt>Restore drill</dt><dd>Manual · result untracked</dd></dl>
-                        <button type="button" className="cloud-disclosure cloud-history-toggle" aria-expanded={showHistory}
-                            aria-controls="backup-history" onClick={() => setShowHistory(!showHistory)}>Backup history</button>
                     </section>
                 </div>
             </div>
-            <section id="backup-history" hidden={!showHistory} className="cloud-report">
+            <section className="cloud-report">
                 <h2>Backup history</h2><BackupHistory history={backup.history} />
-            </section>
-            <section className="cloud-strip">
-                <h2>API requests</h2>
-                {traffic.data && !traffic.error ? <p>
-                    <strong>{traffic.data.requests.toLocaleString()}</strong> requests · <strong>{traffic.data.serverErrors.toLocaleString()}</strong> server errors · <strong>{duration(traffic.data.meanMs)}</strong> mean
-                </p> : <p role="status">{traffic.error ? "Request metrics unavailable" : "Loading request metrics…"}</p>}
-                <Link className="cloud-link" href="/admin/requests">View requests →</Link>
             </section>
         </>
     );

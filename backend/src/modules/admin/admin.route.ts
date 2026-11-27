@@ -10,7 +10,8 @@ import { requireTrustedOrigin } from "../../middleware/require-trusted-origin.js
 import { parseLoginInput } from "../auth/schemas/auth.schema.js";
 import { login } from "../auth/services/login.service.js";
 import { getCloudOverview } from "./overview.service.js";
-import { getRequestMetrics } from "./requests.service.js";
+import { getRequestDetails, getRequestMetrics } from "./requests.service.js";
+import { parseDetailFilters, parseRequestFilters } from "./requests.schema.js";
 
 export const adminRouter = Router();
 
@@ -46,5 +47,9 @@ adminRouter.get("/overview", async (req, res) => {
 });
 
 adminRouter.get("/requests", async (req, res) => {
-    sendResult(req, res, await getRequestMetrics());
+    sendResult(req, res, await getRequestMetrics(parseRequestFilters(req.query)));
+});
+
+adminRouter.get("/requests/details", async (req, res) => {
+    sendResult(req, res, await getRequestDetails(parseDetailFilters(req.query)));
 });

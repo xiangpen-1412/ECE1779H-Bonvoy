@@ -31,9 +31,14 @@ export type Requests = {
     requests: number; serverErrors: number; meanMs: number | null;
     minutes: { minute: string; requests: number }[];
     endpoints: { method: string; route: string; requests: number; serverErrors: number; meanMs: number }[];
-    recentRequests: {
-        id: string; time: string; method: string; route: string; status: number; durationMs: number;
-        userId: string | null; userName: string | null; ip: string | null; country: string | null;
+    page: number; pageSize: number; totalEndpoints: number;
+};
+
+export type RequestDetails = {
+    page: number; pageSize: number; total: number;
+    items: {
+        id: string; time: string; status: number; durationMs: number;
+        userId: string | null; ip: string | null; country: string | null;
     }[];
 };
 
@@ -46,13 +51,22 @@ export function useAdminOverview() {
     });
 }
 
-export function useAdminRequests() {
+function useRequestReport<T>(path: string, live: boolean) {
     const read = useCloudRequest();
     return useQuery({
-        queryKey: ["admin", "requests"],
-        queryFn: ({ signal }) => read<Requests>("requests", signal),
-        refetchInterval: 30000,
+        queryKey: ["admin", path],
+        queryFn: ({ signal }) => read<T>(path, signal),
+        refetchInterval: live ? 30000 : false,
+        staleTime: live ? 0 : Infinity,
     });
+}
+
+export function useAdminRequests(params = new URLSearchParams()) {
+    return useRequestReport<Requests>("requests?" + params, !params.has("asOf"));
+}
+
+export function useRequestDetails(params: URLSearchParams) {
+    return useRequestReport<RequestDetails>("requests/details?" + params, false);
 }
 
 export function CloudStatus({ error, retry }: { error: unknown; retry: () => void }) {
