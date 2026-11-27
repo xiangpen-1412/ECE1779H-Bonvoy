@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
+
+import { prisma } from "../../lib/prisma.js";
+import { getClientIp, getIpCountry } from "./request-origin.js";
 
 const minuteMs = 60_000;
 const windowMinutes = 15;
-const failureLimit = 50;
+const detailLimit = 50;
 const routeMounts = [
     "/taste/comparisons", "/auth", "/user", "/destinations", "/places",
     "/posts", "/comments", "/circles", "/taste",
@@ -16,7 +20,10 @@ type RouteStats = {
     durationMs: number;
 };
 
-type FailedRequest = {
+type RequestDetail = {
+    id: string;
+    userId: string | null;
+    ip: string | null;
     time: string;
     method: string;
     route: string;
@@ -25,7 +32,7 @@ type FailedRequest = {
 };
 
 const buckets = new Map<number, Map<string, RouteStats>>();
-const recentFailures: FailedRequest[] = [];
+const recentRequests: RequestDetail[] = [];
 
 function emptyStats(method: string, route: string): RouteStats {
     return { method, route, requests: 0, serverErrors: 0, durationMs: 0 };
@@ -60,18 +67,43 @@ export function recordApiRequest(req: Request, res: Response, next: NextFunction
         stats.durationMs += durationMs;
         bucket.set(key, stats);
 
-        if (res.statusCode >= 400 && res.statusCode < 600) {
-            recentFailures.unshift({
-                time: finished.toISOString(), method: req.method, route,
-                status: res.statusCode, durationMs: Math.round(durationMs),
-            });
-            if (recentFailures.length > failureLimit) recentFailures.pop();
-        }
+        recentRequests.unshift({
+            id: randomUUID(),
+            time: finished.toISOString(),
+            method: req.method,
+            route,
+            status: res.statusCode,
+            durationMs: Math.round(durationMs),
+            userId: req.auth?.userId ?? res.locals.metricsUserId ?? null,
+            ip: getClientIp(req),
+        });
+        if (recentRequests.length > detailLimit) recentRequests.pop();
     });
     next();
 }
 
-export function getRequestMetrics() {
+async function getRecentRequests(since: string) {
+    const visible = recentRequests.filter((item) => item.time >= since);
+    const userIds = [...new Set(visible.flatMap((item) => item.userId ? [item.userId] : []))];
+    const names = new Map<string, string>();
+    if (userIds.length) {
+        const profiles = await prisma.userProfiles.findMany({
+            where: { userId: { in: userIds } },
+            select: { userId: true, firstName: true, lastName: true },
+        }).catch(() => []);
+        for (const profile of profiles) {
+            names.set(profile.userId, [profile.firstName, profile.lastName].join(" ").trim());
+        }
+    }
+
+    return visible.map((item) => ({
+        ...item,
+        userName: item.userId ? names.get(item.userId) || null : null,
+        country: getIpCountry(item.ip),
+    }));
+}
+
+export async function getRequestMetrics() {
     const asOf = new Date();
     const now = Math.floor(asOf.getTime() / minuteMs);
     const oldest = now - windowMinutes + 1;
@@ -108,6 +140,6 @@ export function getRequestMetrics() {
         since, asOf: asOf.toISOString(), windowMinutes,
         requests, serverErrors, meanMs: requests ? Math.round(totalMs / requests) : null,
         minutes, endpoints,
-        recentFailures: recentFailures.filter((failure) => failure.time >= since),
+        recentRequests: await getRecentRequests(since),
     };
 }

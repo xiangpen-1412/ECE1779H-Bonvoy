@@ -45,6 +45,6 @@ adminRouter.get("/overview", async (req, res) => {
     sendResult(req, res, await getCloudOverview());
 });
 
-adminRouter.get("/requests", (req, res) => {
-    sendResult(req, res, getRequestMetrics());
+adminRouter.get("/requests", async (req, res) => {
+    sendResult(req, res, await getRequestMetrics());
 });

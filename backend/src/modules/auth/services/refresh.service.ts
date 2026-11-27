@@ -118,6 +118,7 @@ export async function refreshSession(refreshToken: string) {
     }
 
     return {
+        userId: session.userId,
         data: {
             accessToken: accessTokenResult.accessToken,
             tokenType: accessTokenResult.tokenType,

@@ -31,7 +31,10 @@ export type Requests = {
     requests: number; serverErrors: number; meanMs: number | null;
     minutes: { minute: string; requests: number }[];
     endpoints: { method: string; route: string; requests: number; serverErrors: number; meanMs: number }[];
-    recentFailures: { time: string; method: string; route: string; status: number; durationMs: number }[];
+    recentRequests: {
+        id: string; time: string; method: string; route: string; status: number; durationMs: number;
+        userId: string | null; userName: string | null; ip: string | null; country: string | null;
+    }[];
 };
 
 export function useAdminOverview() {

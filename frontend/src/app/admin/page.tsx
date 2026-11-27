@@ -30,7 +30,7 @@ function ServiceRow({ service, checkedAt }: { service: Overview["services"][numb
             <td><span className={available ? "cloud-ok" : undefined}>{known ? (available ? "Ready" : "Not ready") : "Unknown"}</span></td>
             <td>{known ? `${ready}/${desired}` : "—"}</td>
         </tr>
-        <tr id={id} hidden={!open}><td colSpan={3} className="cloud-pods">
+        <tr id={id} hidden={!open}><td colSpan={3} className="cloud-detail">
             {pods == null ? <p>Pod details unavailable.</p> : pods.length === 0 ? <p>No pods found for {name}.</p> :
                 pods.map(pod => <div key={pod.name}>
                     <code>{pod.name}</code>

@@ -55,6 +55,7 @@ authRouter.post(
         const input = parseLoginInput(req.body);
 
         const loginResult = await login(input);
+        res.locals.metricsUserId = loginResult.data.user.id;
 
         setRefreshCookie(res, loginResult.refreshToken, loginResult.refreshTokenExpiresAt, loginResult.rememberMe);
 
@@ -109,6 +110,7 @@ authRouter.post("/token/refresh", refreshRateLimiter, requireTrustedOrigin, asyn
         }
 
         const result = await refreshSession(refreshToken);
+        res.locals.metricsUserId = result.userId;
 
         setRefreshCookie(
             res,

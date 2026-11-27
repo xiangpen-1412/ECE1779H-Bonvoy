@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CloudStatus, duration, useAdminRequests, utc, type Requests } from "../admin-data";
 
 function RequestChart({ minutes }: { minutes: Requests["minutes"] }) {
@@ -25,10 +26,34 @@ function RequestChart({ minutes }: { minutes: Requests["minutes"] }) {
     );
 }
 
+function RequestRow({ request }: { request: Requests["recentRequests"][number] }) {
+    const [open, setOpen] = useState(false);
+    const detailId = "request-" + request.id;
+    return <>
+        <tr className="cloud-request-row" onClick={() => setOpen(!open)}>
+            <td><time dateTime={request.time}>{request.time.slice(11, 19)}</time></td>
+            <th scope="row"><button type="button" className="cloud-disclosure" aria-expanded={open} aria-controls={detailId}>
+                <code>{request.method} {request.route}</code>
+            </button></th>
+            <td>{request.status}</td><td>{duration(request.durationMs)}</td>
+        </tr>
+        <tr id={detailId} hidden={!open}><td colSpan={4} className="cloud-detail">
+            <dl>
+                <dt>User</dt><dd>{request.userName || (request.userId ? "Authenticated user" : "No authenticated user recorded")}</dd>
+                {request.userId && <><dt>User ID</dt><dd><code>{request.userId}</code></dd></>}
+                <dt>Source IP</dt><dd>{request.ip ?? "Unavailable"}</dd>
+                <dt>IP registration country</dt><dd>{request.country ?? "Unavailable"}{" · "}
+                    <a className="cloud-link" href="https://www.nro.net/" target="_blank" rel="noreferrer">NRO data</a></dd>
+                <dt>Completed</dt><dd><time dateTime={request.time}>{utc(request.time)}</time></dd>
+            </dl>
+        </td></tr>
+    </>;
+}
+
 export default function CloudRequests() {
     const query = useAdminRequests();
     if (query.error || !query.data) return <CloudStatus error={query.error} retry={query.refetch} />;
-    const { asOf, windowMinutes, requests, serverErrors, meanMs, minutes, endpoints, recentFailures } = query.data;
+    const { asOf, windowMinutes, requests, serverErrors, meanMs, minutes, endpoints, recentRequests } = query.data;
     return (
         <>
             <div className="cloud-title"><div><h1>API requests</h1><p>Current backend instance · Last {windowMinutes} minutes</p></div>
@@ -39,17 +64,13 @@ export default function CloudRequests() {
                 <div><dt>Mean duration</dt><dd>{duration(meanMs)}</dd></div>
             </dl>
             <section className="cloud-report"><h2>Requests per minute</h2><RequestChart minutes={minutes} /></section>
-            <section className="cloud-report"><h2>Recent failed requests</h2>
-                {recentFailures == null ? <p>Failure details unavailable.</p> : recentFailures.length === 0 ?
-                    <p>No failed requests in the last {windowMinutes} minutes.</p> :
+            <section className="cloud-report"><h2>Recent requests</h2>
+                {recentRequests == null ? <p>Request details unavailable.</p> : recentRequests.length === 0 ?
+                    <p>No requests in the last {windowMinutes} minutes.</p> :
                     <div className="cloud-scroll"><table className="cloud-table">
-                        <caption>Latest 4xx and 5xx responses · Up to 50</caption>
+                        <caption>Latest 50 requests · Select a request for details</caption>
                         <thead><tr><th>Time (UTC)</th><th>Method and route</th><th>Status</th><th>Duration</th></tr></thead>
-                        <tbody>{recentFailures.map((failure, index) => <tr key={failure.time + "-" + index}>
-                            <td><time dateTime={failure.time}>{failure.time.slice(11, 19)}</time></td>
-                            <th scope="row"><code>{failure.method} {failure.route}</code></th>
-                            <td>{failure.status}</td><td>{duration(failure.durationMs)}</td>
-                        </tr>)}</tbody>
+                        <tbody>{recentRequests.map(request => <RequestRow key={request.id} request={request} />)}</tbody>
                     </table></div>}
             </section>
             <section className="cloud-report"><h2>By endpoint</h2>
