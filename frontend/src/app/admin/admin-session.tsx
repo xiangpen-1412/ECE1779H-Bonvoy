@@ -4,8 +4,8 @@ import { createContext, useContext, useState, type FormEvent, type ReactNode } f
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ArrowRight, Code2, Eye, EyeOff, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
 import { Brand } from "@/component/site/site-chrome";
-import { AuthCard } from "@/component/auth/auth-card";
 import { FormError } from "@/component/auth/form-error";
 import { ApiError, isApiError } from "@/lib/api/api-erros";
 import type { ApiResponse } from "@/lib/api/api-types";
@@ -33,6 +33,7 @@ export function useCloudRequest() {
 
 function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
     const [busy, setBusy] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<unknown>(null);
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -52,14 +53,30 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
             setBusy(false);
         }
     }
-    return <AuthCard title="Administrator sign in">
-        <form method="post" onSubmit={submit}>
-            <label className="field">Email address<input name="email" type="email" autoComplete="username" required /></label>
-            <label className="field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
+    return <section className="cloud-panel cloud-login" aria-labelledby="cloud-login-title">
+        <ShieldCheck className="cloud-login-icon" size={32} aria-hidden="true" />
+        <h1 id="cloud-login-title">Administrator sign in</h1>
+        <form method="post" onSubmit={submit} aria-busy={busy}>
+            <div className="cloud-login-field">
+                <label htmlFor="admin-email">Email address</label>
+                <input id="admin-email" name="email" type="email" autoComplete="username" required />
+            </div>
+            <div className="cloud-login-field">
+                <label htmlFor="admin-password">Password</label>
+                <div className="cloud-password">
+                    <input id="admin-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required />
+                    <button type="button" aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword(!showPassword)}>
+                        {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                    </button>
+                </div>
+            </div>
             <FormError error={error} fallback="Could not sign in to Bonvoy Cloud. Try again." />
-            <button type="submit" className="button button-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in to Cloud"}</button>
+            <button type="submit" className="button button-primary" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in to Cloud"} <ArrowRight size={16} aria-hidden="true" />
+            </button>
         </form>
-    </AuthCard>;
+    </section>;
 }
 
 function SignedIn({ token, onExpire, children }: { token: string; onExpire: () => void; children: ReactNode }) {
@@ -78,16 +95,19 @@ function SignedIn({ token, onExpire, children }: { token: string; onExpire: () =
 export function AdminSession({ children }: { children: ReactNode }) {
     const [token, setToken] = useState<string | null>(null);
     const pathname = usePathname();
-    return <>
-        <header className="site-header"><div className="shell cloud-nav">
+    return <div className="cloud-frame">
+        <header className="cloud-topbar"><div className="cloud-container cloud-nav">
             <div className="cloud-brand"><Brand /><span>Cloud</span></div>
             {token && <><nav aria-label="Cloud navigation">
-                <Link href="/admin" aria-current={pathname === "/admin" ? "page" : undefined}>Overview</Link>
-                <Link href="/admin/requests" aria-current={pathname === "/admin/requests" ? "page" : undefined}>API requests</Link>
-            </nav><button type="button" className="cloud-signout" onClick={() => setToken(null)}>Sign out</button></>}
+                <Link href="/admin" aria-current={pathname === "/admin" ? "page" : undefined}>
+                    <LayoutDashboard size={16} aria-hidden="true" />Overview</Link>
+                <Link href="/admin/requests" aria-current={pathname === "/admin/requests" ? "page" : undefined}>
+                    <Code2 size={17} aria-hidden="true" />API requests</Link>
+            </nav><button type="button" className="cloud-signout" onClick={() => setToken(null)}>
+                <LogOut size={15} aria-hidden="true" />Sign out</button></>}
         </div></header>
-        <div className="shell cloud-page">
+        <div className="cloud-container cloud-page">
             {token ? <SignedIn token={token} onExpire={() => setToken(null)}>{children}</SignedIn> : <SignIn onLogin={setToken} />}
         </div>
-    </>;
+    </div>;
 }

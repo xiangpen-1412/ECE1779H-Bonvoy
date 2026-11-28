@@ -1,0 +1,84 @@
+.cloud-overview { min-width: 0; }
+.ov-updated, .ov-heading, .ov-secondary-heading, .ov-database, .ov-database > span,
+.ov-pod-name, .ov-resource-link { display: flex; align-items: center; gap: 8px; }
+.ov-updated { flex-wrap: wrap; gap: 5px; color: #58675f; font-size: .8125rem; }
+.ov-updated svg { margin-right: 2px; }
+.ov-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr); gap: 18px; align-items: start; }
+.cloud-overview .cloud-panel { min-width: 0; }
+.ov-heading { padding: 18px 20px; }
+.ov-heading h2, .ov-secondary-heading h2 { margin: 0; }
+.ov-heading svg, .ov-secondary-heading svg, .ov-pod-name svg, .ov-database svg { flex-shrink: 0; color: #536c5d; }
+.ov-service-row { position: relative; }
+.ov-service-row:hover, .ov-service-row:focus-within, .ov-service-row[data-open="true"] { background: #f1f5ef; }
+.cloud-overview .ov-service-toggle { position: static; color: inherit; }
+.ov-service-toggle::after { position: absolute; inset: 0; content: ""; cursor: pointer; }
+.cloud-overview .ov-count { text-align: right; font-variant-numeric: tabular-nums; }
+.ov-count > span { white-space: nowrap; font-weight: 400; }
+.ov-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 2px 8px; border-radius: 4px; background: #edf0eb; color: #4d5c53; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.ov-badge::before { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; content: ""; }
+.ov-badge[data-tone="good"] { background: #e7f1e8; color: #2c6444; }
+.ov-badge[data-tone="bad"] { background: #f8eae6; color: #963c29; }
+.ov-services tr[hidden] { display: none; }
+.cloud-overview .ov-services td.ov-detail-cell { padding: 12px 18px; background: #f6f8f3; text-align: left; white-space: normal; }
+.ov-detail-cell p, .ov-pods, .ov-pod-facts, .ov-backup-facts, .ov-releases, .cloud-overview dd { margin: 0; }
+.ov-pods { display: grid; padding: 0; list-style: none; }
+.ov-pods li { min-width: 0; padding: 5px 0; }
+.ov-pods li + li { margin-top: 8px; padding-top: 12px; border-top: 1px solid #dbe2d9; }
+.ov-pod-name { align-items: baseline; font-weight: 600; }
+.ov-pod-name svg { align-self: center; }
+.ov-pod-name code, .ov-pod-facts dd, .ov-releases dd, .ov-backups code { overflow-wrap: anywhere; white-space: normal; }
+.ov-pod-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 10px 0 2px 23px; }
+.ov-pod-facts dt, .ov-releases dt, .ov-backup-facts dt { margin-bottom: 3px; color: #58675f; font-size: .75rem; }
+.ov-pod-facts dd { font-size: .8125rem; }
+.ov-database { padding: 14px 20px; justify-content: space-between; gap: 12px; font-size: .875rem; font-weight: 600; }
+.ov-resources > section { padding: 16px 20px; }
+.ov-resources > section + section { border-top: 1px solid #dbe1d7; }
+.ov-secondary-heading { gap: 9px; }
+.cloud-overview .ov-secondary-heading h2 { font-size: 1.375rem; }
+.ov-releases { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.ov-releases dd, .ov-backup-facts dd { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.ov-releases code { padding: 1px 5px; border: 1px solid #dbe1d7; border-radius: 3px; background: #f6f7f2; font-size: .8125rem; }
+.ov-resources p { margin: 8px 0 0; font-size: .8125rem; color: #58675f; }
+.cloud-overview .ov-resource-link { display: inline-flex; gap: 4px; margin-top: 10px; font-size: .8125rem; }
+.ov-protection { margin-top: 18px; }
+.ov-backup-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 24px; margin: 0 20px 18px; }
+.ov-backup-facts dd { overflow-wrap: anywhere; }
+.cloud-overview .ov-history-heading { margin: 0; padding: 13px 20px; border-top: 1px solid #dbe1d7; font: inherit; font-size: .9375rem; font-weight: 650; }
+.ov-backups time { font-variant-numeric: tabular-nums; }
+.ov-backups thead th:last-child, .ov-backups tbody td:last-child { text-align: right; }
+.ov-empty { margin: 0; padding: 4px 20px 18px; font-size: .875rem; color: #58675f; }
+@media (max-width: 850px) {
+    .ov-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .ov-resources { display: grid; grid-template-columns: 1fr 1fr; }
+    .ov-resources > section + section { border-top: 0; border-left: 1px solid #dbe1d7; }
+    .ov-backup-facts { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+}
+@media (max-width: 680px) {
+    .ov-backups { display: block; }
+    .ov-backups thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ov-backups tbody { display: block; }
+    .ov-backups tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 14px; padding: 14px 16px; border-top: 1px solid #dbe1d7; }
+    .cloud-overview .ov-backups tbody th, .cloud-overview .ov-backups tbody td { padding: 0; border: 0; text-align: left; white-space: normal; }
+    .ov-backups tbody th { grid-column: 1 / -1; }
+    .ov-backups tbody td::before { display: block; margin-bottom: 2px; color: #58675f; font-size: .75rem; content: attr(data-label); }
+}
+@media (max-width: 520px) {
+    .ov-resources { display: block; }
+    .ov-resources > section + section { border-top: 1px solid #dbe1d7; border-left: 0; }
+    .ov-heading, .ov-resources > section { padding: 15px; }
+    .ov-database { padding: 12px 15px; }
+    .ov-backup-facts { margin: 0 15px 14px; }
+    .cloud-overview .ov-history-heading { padding-inline: 15px; }
+    .cloud-overview .ov-services th, .cloud-overview .ov-services td { padding-inline: 8px; }
+    .cloud-overview .ov-services th:first-child { padding-left: 12px; }
+    .cloud-overview .ov-services .ov-count { padding-right: 12px; }
+    .ov-services th.ov-count span { display: block; font-size: .6875rem; }
+    .ov-pod-facts { margin-left: 0; }
+}
+@media (max-width: 360px) {
+    .cloud-overview .ov-services th, .cloud-overview .ov-services td { padding-inline: 5px; }
+    .cloud-overview .ov-services th:first-child { padding-left: 8px; }
+    .cloud-overview .ov-services .ov-count { padding-right: 8px; }
+    .ov-services th.ov-count span { white-space: normal; text-transform: none; letter-spacing: normal; }
+    .ov-services .ov-service-toggle { gap: 5px; }
+}

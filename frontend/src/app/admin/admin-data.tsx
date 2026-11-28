@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { isApiError } from "@/lib/api/api-erros";
 import { useCloudRequest } from "./admin-session";
 
@@ -56,6 +57,7 @@ function useRequestReport<T>(path: string, live: boolean) {
     return useQuery({
         queryKey: ["admin", path],
         queryFn: ({ signal }) => read<T>(path, signal),
+        placeholderData: keepPreviousData,
         refetchInterval: live ? 30000 : false,
         staleTime: live ? 0 : Infinity,
     });
@@ -71,14 +73,14 @@ export function useRequestDetails(params: URLSearchParams) {
 
 export function CloudStatus({ error, retry }: { error: unknown; retry: () => void }) {
     if (isApiError(error) && error.status === 403) {
-        return <div className="notice" role="alert"><strong>Administrator access required</strong>
+        return <div className="cloud-panel cloud-feedback" role="alert"><strong>Administrator access required</strong>
             <p>Your Bonvoy account does not have access to this dashboard.</p><Link href="/">Return to Bonvoy →</Link></div>;
     }
     if (error) {
-        return <div className="notice" role="alert"><p>Cloud data could not be loaded.</p>
+        return <div className="cloud-panel cloud-feedback" role="alert"><CircleAlert size={17} aria-hidden="true" /><p>Cloud data could not be loaded.</p>
             <button type="button" className="button button-secondary" onClick={retry}>Try again</button></div>;
     }
-    return <p role="status">Loading cloud data…</p>;
+    return <p className="cloud-feedback" role="status"><LoaderCircle size={16} className="cloud-spinner" aria-hidden="true" />Loading cloud data…</p>;
 }
 
 const timestamp = new Intl.DateTimeFormat("en-CA", {
