@@ -18,7 +18,8 @@ spec:
         - name: ghcr-pull
       containers:
         - name: backend
-          image: ghcr.io/xiangpen-1412/bonvoy-backend:gmail-api-v1
+          image: ghcr.io/xiangpen-1412/ece1779h-bonvoy-backend:a706f95e8301ede84b857984d692393204218e21
+          command: [sh, -c, "npm run db:deploy && exec npm start"]
           ports:
             - name: http
               containerPort: 4000

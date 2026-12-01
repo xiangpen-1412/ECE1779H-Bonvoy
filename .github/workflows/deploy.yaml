@@ -47,15 +47,7 @@ jobs:
           umask 077
           printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
 
-          # Apply pending migrations before serving the new backend, as in Compose.
-          kubectl -n bonvoy patch deployment backend --patch "
-            spec:
-              template:
-                spec:
-                  containers:
-                    - name: backend
-                      image: $BACKEND_IMAGE
-                      command: [sh, -c, 'npm run db:deploy && exec npm start']"
+          kubectl -n bonvoy set image deployment/backend backend="$BACKEND_IMAGE"
           kubectl -n bonvoy rollout status deployment/backend --timeout=5m
 
           kubectl -n bonvoy set image deployment/frontend frontend="$FRONTEND_IMAGE"
