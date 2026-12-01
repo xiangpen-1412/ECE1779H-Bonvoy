@@ -30,6 +30,7 @@ export async function login(input: LoginInput, purpose: "user" | "admin" = "user
             email: true,
             passwordHash: true,
             status: true,
+            roleName: true,
             emailVerified: true,
             lockedUntil: true,
         },
@@ -91,9 +92,9 @@ export async function login(input: LoginInput, purpose: "user" | "admin" = "user
     }
 
     const adminLogin = purpose === "admin";
-    if (adminLogin && user.id !== process.env.ADMIN_USER_ID) {
+    if (adminLogin && user.roleName !== "administrator") {
         throw new AppError({
-            statusCode: 403, code: "ADMIN_ACCESS_DENIED", message: "This account cannot view the cloud dashboard.",
+            statusCode: 403, code: "ADMIN_ACCESS_DENIED", message: "Administrator access is required.",
         });
     }
 
@@ -125,6 +126,7 @@ export async function login(input: LoginInput, purpose: "user" | "admin" = "user
                 passwordHash: user.passwordHash,
                 status: "ACTIVE",
                 emailVerified: true,
+                ...(adminLogin ? { roleName: "administrator" } : {}),
                 OR: [
                     {
                         lockedUntil: null,

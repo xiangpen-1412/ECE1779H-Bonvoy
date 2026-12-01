@@ -40,7 +40,15 @@
 .ov-releases code { padding: 1px 5px; border: 1px solid #dbe1d7; border-radius: 3px; background: #f6f7f2; font-size: .8125rem; }
 .ov-resources p { margin: 8px 0 0; font-size: .8125rem; color: #58675f; }
 .cloud-overview .ov-resource-link { display: inline-flex; gap: 4px; margin-top: 10px; font-size: .8125rem; }
-.ov-protection { margin-top: 18px; }
+.ov-protection, .ov-placement { margin-top: 18px; }
+.ov-workers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; padding: 0 20px 18px; }
+.ov-worker { min-width: 0; border: 1px solid #dbe1d7; border-radius: 6px; }
+.ov-worker h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 10px 12px; background: #f1f5ef; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
+.ov-worker h3 span { flex: none; color: #58675f; font-size: .75rem; font-weight: 500; }
+.ov-worker ul { list-style: none; margin: 0; padding: 0 12px; }
+.ov-worker li { display: grid; grid-template-columns: 5rem 1fr; gap: 8px; align-items: baseline; padding: 8px 0; font-size: .8125rem; }
+.ov-worker li + li { border-top: 1px solid #e3e7de; }
+.ov-worker code { min-width: 0; overflow-wrap: anywhere; }
 .ov-backup-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 24px; margin: 0 20px 18px; }
 .ov-backup-facts dd { overflow-wrap: anywhere; }
 .cloud-overview .ov-history-heading { margin: 0; padding: 13px 20px; border-top: 1px solid #dbe1d7; font: inherit; font-size: .9375rem; font-weight: 650; }

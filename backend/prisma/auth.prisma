@@ -6,6 +6,13 @@ enum AuthUserStatus {
     @@map("auth_user_status")
 }
 
+model AuthRole {
+    name  String     @id @db.VarChar(32)
+    users AuthUser[]
+
+    @@map("auth_roles")
+}
+
 model AuthUser {
     id String @id @default(uuid()) @db.Uuid
 
@@ -15,6 +22,8 @@ model AuthUser {
 
     status        AuthUserStatus @default(PENDING_VERIFICATION)
     emailVerified Boolean        @default(false) @map("email_verified")
+    roleName      String?        @map("role_name") @db.VarChar(32)
+    role          AuthRole?      @relation(fields: [roleName], references: [name], onDelete: SetNull)
 
     failedLoginCount Int       @default(0) @map("failed_login_count")
     lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(3)

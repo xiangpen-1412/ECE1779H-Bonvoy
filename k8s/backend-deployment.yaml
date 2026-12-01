@@ -32,12 +32,6 @@ spec:
                 configMapKeyRef:
                   name: bonvoy-public
                   key: FRONTEND_ORIGIN
-            - name: ADMIN_USER_ID
-              valueFrom:
-                configMapKeyRef:
-                  name: bonvoy-public
-                  key: ADMIN_USER_ID
-                  optional: true
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:

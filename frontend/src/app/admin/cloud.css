@@ -79,10 +79,13 @@ body:has(.cloud-frame) .site-footer { display: none; }
     .cloud-nav { min-height: 55px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; padding-block: .55rem; }
     .cloud-nav nav { grid-column: 1 / -1; grid-row: 2; }
     .cloud-nav .cloud-signout { grid-column: 2; grid-row: 1; padding-inline: .4rem; }
-    .cloud-nav nav a { flex: 1; justify-content: center; }
+    .cloud-nav nav a { flex: 1; justify-content: center; padding-inline: .35rem; }
     .cloud-nav nav a, .cloud-signout { min-height: 38px; }
     .cloud-title { align-items: start; flex-direction: column; }
     .cloud-page { padding-block: 1.5rem 2.5rem; }
+}
+@media (max-width: 390px) {
+    .cloud-nav nav a svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
     .cloud-spinner { animation: none; }

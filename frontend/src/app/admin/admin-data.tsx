@@ -74,13 +74,13 @@ export function useRequestDetails(params: URLSearchParams) {
 export function CloudStatus({ error, retry }: { error: unknown; retry: () => void }) {
     if (isApiError(error) && error.status === 403) {
         return <div className="cloud-panel cloud-feedback" role="alert"><strong>Administrator access required</strong>
-            <p>Your Bonvoy account does not have access to this dashboard.</p><Link href="/">Return to Bonvoy →</Link></div>;
+            <p>Your Bonvoy account does not have access to Bonvoy Admin.</p><Link href="/">Return to Bonvoy →</Link></div>;
     }
     if (error) {
-        return <div className="cloud-panel cloud-feedback" role="alert"><CircleAlert size={17} aria-hidden="true" /><p>Cloud data could not be loaded.</p>
+        return <div className="cloud-panel cloud-feedback" role="alert"><CircleAlert size={17} aria-hidden="true" /><p>Could not load this data.</p>
             <button type="button" className="button button-secondary" onClick={retry}>Try again</button></div>;
     }
-    return <p className="cloud-feedback" role="status"><LoaderCircle size={16} className="cloud-spinner" aria-hidden="true" />Loading cloud data…</p>;
+    return <p className="cloud-feedback" role="status"><LoaderCircle size={16} className="cloud-spinner" aria-hidden="true" />Loading…</p>;
 }
 
 const timestamp = new Intl.DateTimeFormat("en-CA", {

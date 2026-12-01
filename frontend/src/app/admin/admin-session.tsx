@@ -4,7 +4,7 @@ import { createContext, useContext, useState, type FormEvent, type ReactNode } f
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ArrowRight, Code2, Eye, EyeOff, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, Code2, Eye, EyeOff, LayoutDashboard, LogOut, ShieldCheck, Users } from "lucide-react";
 import { Brand } from "@/component/site/site-chrome";
 import { FormError } from "@/component/auth/form-error";
 import { ApiError, isApiError } from "@/lib/api/api-erros";
@@ -22,8 +22,8 @@ async function adminRequest<T>(path: string, options: RequestInit) {
     return body.data;
 }
 
-type ReadCloud = <T>(path: string, signal: AbortSignal) => Promise<T>;
-const CloudRequest = createContext<ReadCloud | null>(null);
+type AdminRequest = <T>(path: string, signal?: AbortSignal, options?: RequestInit) => Promise<T>;
+const CloudRequest = createContext<AdminRequest | null>(null);
 
 export function useCloudRequest() {
     const read = useContext(CloudRequest);
@@ -71,9 +71,9 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
                     </button>
                 </div>
             </div>
-            <FormError error={error} fallback="Could not sign in to Bonvoy Cloud. Try again." />
+            <FormError error={error} fallback="Could not sign in to Bonvoy Admin. Try again." />
             <button type="submit" className="button button-primary" disabled={busy}>
-                {busy ? "Signing in…" : "Sign in to Cloud"} <ArrowRight size={16} aria-hidden="true" />
+                {busy ? "Signing in…" : "Sign in to admin"} <ArrowRight size={16} aria-hidden="true" />
             </button>
         </form>
     </section>;
@@ -81,15 +81,17 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
 
 function SignedIn({ token, onExpire, children }: { token: string; onExpire: () => void; children: ReactNode }) {
     const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: (count, error) => shouldRetryQuery(error, count) } } }));
-    async function read<T>(path: string, signal: AbortSignal) {
+    async function request<T>(path: string, signal?: AbortSignal, options: RequestInit = {}) {
+        const headers = new Headers(options.headers);
+        headers.set("Authorization", "Bearer " + token);
         try {
-            return await adminRequest<T>(path, { signal, headers: { Authorization: "Bearer " + token } });
+            return await adminRequest<T>(path, { ...options, signal, headers });
         } catch (error) {
-            if (isApiError(error) && error.status === 401 && !signal.aborted) onExpire();
+            if (isApiError(error) && error.status === 401 && !signal?.aborted) onExpire();
             throw error;
         }
     }
-    return <CloudRequest.Provider value={read}><QueryClientProvider client={client}>{children}</QueryClientProvider></CloudRequest.Provider>;
+    return <CloudRequest.Provider value={request}><QueryClientProvider client={client}>{children}</QueryClientProvider></CloudRequest.Provider>;
 }
 
 export function AdminSession({ children }: { children: ReactNode }) {
@@ -97,10 +99,12 @@ export function AdminSession({ children }: { children: ReactNode }) {
     const pathname = usePathname();
     return <div className="cloud-frame">
         <header className="cloud-topbar"><div className="cloud-container cloud-nav">
-            <div className="cloud-brand"><Brand /><span>Cloud</span></div>
-            {token && <><nav aria-label="Cloud navigation">
-                <Link href="/admin" aria-current={pathname === "/admin" ? "page" : undefined}>
-                    <LayoutDashboard size={16} aria-hidden="true" />Overview</Link>
+            <div className="cloud-brand"><Brand /><span>Admin</span></div>
+            {token && <><nav aria-label="Admin navigation">
+                <Link href="/admin/users" aria-current={pathname === "/admin/users" ? "page" : undefined}>
+                    <Users size={16} aria-hidden="true" />Users</Link>
+                <Link href="/admin/overview" aria-current={pathname === "/admin/overview" ? "page" : undefined}>
+                    <LayoutDashboard size={16} aria-hidden="true" />Cloud overview</Link>
                 <Link href="/admin/requests" aria-current={pathname === "/admin/requests" ? "page" : undefined}>
                     <Code2 size={17} aria-hidden="true" />API requests</Link>
             </nav><button type="button" className="cloud-signout" onClick={() => setToken(null)}>
