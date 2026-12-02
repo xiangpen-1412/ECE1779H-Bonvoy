@@ -394,3 +394,5 @@ dialog::backdrop { background: #0006; }
     .message-form { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
     body:has(input:focus, textarea:focus, select:focus) .mobile-nav { display: none; }
 }
+
+.explore-filter-label { margin: 1.25rem 0 .6rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
