@@ -30,7 +30,7 @@ function Navigation({ pathname }: { pathname: string }) {
         { href: "/", label: "Home", icon: House },
         { href: "/explore", label: "Explore", icon: Compass },
         { href: "/recommendations", label: "For You", icon: Sparkles },
-        { href: "/circles", label: "Circles", icon: UsersRound },
+        { href: "/circles", label: "Friends", icon: UsersRound },
         { href: "/messages", label: "Messages", icon: MessageCircle },
         { href: "/saved", label: "Saved", icon: Bookmark },
     ];

@@ -20,11 +20,12 @@ export function CirclePersonLink({ person }: { person: Person }) {
     </Link>;
 }
 
-export function FriendControls({ viewerId, person, state, allowRemove = false }: {
+export function FriendControls({ viewerId, person, state, allowRemove = false, prominent = false }: {
     viewerId: string;
     person: Person;
     state: FriendState;
     allowRemove?: boolean;
+    prominent?: boolean;
 }) {
     const client = useQueryClient();
     const name = circleName(person);
@@ -44,7 +45,7 @@ export function FriendControls({ viewerId, person, state, allowRemove = false }:
     });
 
     return <div className={styles.friendControls}>
-        {state === "none" && <button className="button button-secondary" type="button"
+        {state === "none" && <button className={prominent ? "button button-primary" : "button button-secondary"} type="button"
             aria-label={"Add friend " + name} disabled={change.isPending} onClick={() => change.mutate("send")}>
             <UserRoundPlus size={16} aria-hidden="true" /> Add friend
         </button>}
@@ -75,5 +76,5 @@ export function FriendProfileAction({ viewerId, person }: { viewerId: string; pe
     if (relationship.isPending) return <span className={styles.muted} role="status">Checking friendship…</span>;
     if (relationship.isError) return <button className="button button-secondary" type="button"
         onClick={() => void relationship.refetch()}>Retry friendship status</button>;
-    return <FriendControls viewerId={viewerId} person={person} state={relationship.data.state} />;
+    return <FriendControls viewerId={viewerId} person={person} state={relationship.data.state} prominent />;
 }

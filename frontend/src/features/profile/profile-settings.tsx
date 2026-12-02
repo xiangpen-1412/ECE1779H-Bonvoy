@@ -44,8 +44,16 @@ export function ProfileSettings() {
             <header className="page-heading">
                 {profile.data && <PersonAvatar person={profile.data} />}
                 <h1 className="editorial-title" id="profile-title">Your profile</h1>
-                <div className="profile-links"><Link className="text-link" href="/saved">Saved stories</Link><Link className="text-link" href="/messages">{messagingAvailable ? "Messages" : "Messages preview"}</Link><Link className="text-link" href="/circles">Travel circles</Link><Link className="text-link" href="/recommendations">For you</Link>
-                {userId && <Link className="text-link" href={"/authors/" + userId}>View public profile</Link>}</div>
+                <div className="inline-actions">
+                    <Link className="button button-primary" href="/circles#find-friends">Find friends</Link>
+                    <Link className="button button-secondary" href="/circles#friends">Friends &amp; requests</Link>
+                </div>
+                <div className="profile-links">
+                    <Link className="text-link" href="/saved">Saved stories</Link>
+                    <Link className="text-link" href="/messages">{messagingAvailable ? "Messages" : "Messages preview"}</Link>
+                    <Link className="text-link" href="/recommendations">For you</Link>
+                    {userId && <Link className="text-link" href={"/authors/" + userId}>View public profile</Link>}
+                </div>
             </header>
             <div className="profile-settings-grid">
                 {profile.data ? (
