@@ -10,17 +10,21 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be an integer between 1 and 65535.");
 }
 
-const certPath = process.env.HTTPS_CERT_PATH;
-const keyPath = process.env.HTTPS_KEY_PATH;
-if (Boolean(certPath) !== Boolean(keyPath)) {
-    throw new Error("HTTPS_CERT_PATH and HTTPS_KEY_PATH must be configured together.");
+const tlsEnabled = process.env.BONVOY_BACKEND_TLS_ENABLED === "true";
+
+function createServer() {
+    if (!tlsEnabled) return createHttpServer(app);
+
+    const certPath = process.env.HTTPS_CERT_PATH;
+    const keyPath = process.env.HTTPS_KEY_PATH;
+    if (!certPath || !keyPath) {
+        throw new Error("Backend TLS requires both HTTPS_CERT_PATH and HTTPS_KEY_PATH.");
+    }
+
+    return createHttpsServer({ cert: readFileSync(certPath), key: readFileSync(keyPath) }, app);
 }
 
-const server = certPath && keyPath
-    ? createHttpsServer({ cert: readFileSync(certPath), key: readFileSync(keyPath) }, app)
-    : createHttpServer(app);
-
-server.listen(port, () => {
-    const scheme = certPath ? "https" : "http";
+createServer().listen(port, () => {
+    const scheme = tlsEnabled ? "https" : "http";
     console.log(`API listening at ${scheme}://localhost:${port}`);
 });

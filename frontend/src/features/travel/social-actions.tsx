@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FriendProfileAction } from "@/features/circles/friend-actions";
+import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
 import { isApiError } from "@/lib/api/api-erros";
 import { tasteKey } from "@/features/taste/taste-api";
 import { request } from "@/lib/request/request";
@@ -95,6 +96,7 @@ function Connections({ id, viewerId, direction }: { id: string; viewerId: string
 
 export function AuthorProfile({ id }: { id: string }) {
     const viewerId = useViewerId();
+    const messagingAvailable = usePrivateMessagingAvailable(Boolean(viewerId) && viewerId !== id);
     const client = useQueryClient();
     const [connections, setConnections] = useState<"followers" | "following" | null>(null);
     const key = ["account", viewerId, "author", id];
@@ -132,7 +134,7 @@ export function AuthorProfile({ id }: { id: string }) {
                     disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
                     {author.isFollowing ? "Unfollow" : "Follow"}
                 </button>}
-                {author.id !== viewerId && <Link className="button button-secondary" href={"/messages?to=" + encodeURIComponent(author.id)}>Message</Link>}
+                {messagingAvailable && author.id !== viewerId && <Link className="button button-secondary" href={"/messages?to=" + encodeURIComponent(author.id)}>Message</Link>}
                 {author.id !== viewerId && <FriendProfileAction viewerId={viewerId} person={author} />}
             </div>
             {follow.isError && <p className="field-error" role="alert">{describeFailure(follow.error, "Could not update follow.")}</p>}

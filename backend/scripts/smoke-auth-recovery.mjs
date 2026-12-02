@@ -31,7 +31,8 @@ let sendDelay = 0;
 Object.assign(process.env, {
     DATABASE_URL: databaseUrl,
     FRONTEND_ORIGIN: origin,
-    PASSWORD_RESET_ENABLED: "true",
+    BONVOY_BACKEND_TLS_ENABLED: "true",
+    BONVOY_PASSWORD_RESET_ENABLED: "true",
     JWT_SECRET_HEX: randomBytes(32).toString("hex"),
     JWT_ISSUER: origin,
     JWT_AUDIENCE: "bonvoy-auth-smoke",
@@ -268,10 +269,25 @@ try {
         const active = await prisma.authUser.findUniqueOrThrow({ where: { emailNormalized: email } });
         await prisma.authUser.update({ where: { id: pending.id }, data: { status: "DISABLED" } });
 
-        process.env.PASSWORD_RESET_ENABLED = "false";
+        async function recoveryAvailable(expected, headers, baseUrl) {
+            const result = await request("/password-recovery-status", undefined, headers, "GET", baseUrl);
+            expect(result, 200, "SUCCESS");
+            assert.deepEqual(result.data.data, { available: expected });
+        }
+
+        await recoveryAvailable(true);
+        process.env.PASSWORD_RESET_ENABLED = "true";
+        process.env.BONVOY_PASSWORD_RESET_ENABLED = "false";
+        await recoveryAvailable(false);
         expect(await forgot({ email }), 503, "PASSWORD_RESET_UNAVAILABLE");
         expect(await reset({ token: randomBytes(32).toString("base64url"), password }), 503, "PASSWORD_RESET_UNAVAILABLE");
-        process.env.PASSWORD_RESET_ENABLED = "true";
+        process.env.BONVOY_PASSWORD_RESET_ENABLED = "true";
+
+        process.env.BONVOY_BACKEND_TLS_ENABLED = "false";
+        await recoveryAvailable(false);
+        expect(await forgot({ email }), 503, "PASSWORD_RESET_UNAVAILABLE");
+        process.env.BONVOY_BACKEND_TLS_ENABLED = "true";
+        await recoveryAvailable(true);
 
         expect(await forgot({ email }, { Origin: "https://other.example.test" }), 403, "FORBIDDEN");
         expect(await forgot({ email: "invalid" }), 400, "VALIDATION_ERROR");
@@ -282,6 +298,7 @@ try {
 
         const beforeRequests = mailAttempts;
         const forgedTlsHeaders = { "X-Forwarded-Proto": "https", Forwarded: "proto=https" };
+        await recoveryAvailable(false, forgedTlsHeaders, plaintextUrl);
         expect(await forgot({ email }, forgedTlsHeaders, plaintextUrl), 503, "PASSWORD_RESET_UNAVAILABLE");
         assert.equal(await prisma.passwordResetToken.count({ where: { userId: active.id } }), 0);
         assert.equal(mailAttempts, beforeRequests, "A plaintext recovery request must not start a delivery.");

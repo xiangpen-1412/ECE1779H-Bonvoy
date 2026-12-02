@@ -88,11 +88,32 @@ jobs:
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
         run: |
+          set -euo pipefail
           export KUBECONFIG="$RUNNER_TEMP/bonvoy.kubeconfig"
           umask 077
           printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
 
-          kubectl -n bonvoy set image deployment/backend backend="$BACKEND_IMAGE"
+          # Stage these features with explicit off values in the same pod update as the image.
+          # This overrides inherited configuration until verified TLS and mail are ready.
+          account_flags='["ENABLE_PRIVATE_MESSAGING", "BONVOY_PASSWORD_RESET_ENABLED", "BONVOY_BACKEND_TLS_ENABLED"]'
+          backend_patch=$(jq -cn --arg image "$BACKEND_IMAGE" --argjson flags "$account_flags" '
+            {spec: {template: {spec: {containers: [{name: "backend", image: $image,
+              env: [$flags[] | {name: ., value: "false", valueFrom: null}]}]}}}}')
+          kubectl -n bonvoy patch deployment/backend --type strategic --patch "$backend_patch"
+          kubectl -n bonvoy get deployment/backend -o json | jq -e \
+            --arg image "$BACKEND_IMAGE" --argjson flags "$account_flags" '
+              [.spec.template.spec.containers[] | select(.name == "backend" and .image == $image)
+                | .env[]? | select(.value == "false" and .valueFrom == null) | .name] as $disabled
+              | all($flags[]; . as $flag | $disabled | index($flag) != null)' >/dev/null
+          echo "Backend account features verified explicitly disabled in production deployment."
+
+          if kubectl -n bonvoy get deployment/backend -o json | jq -e '
+            any(.spec.template.spec.containers[];
+              .name == "backend" and .command == ["sh", "-c", "npm run db:deploy && exec npm start"])' >/dev/null; then
+            echo "Backend deployment runs Prisma migrations before application startup."
+          else
+            echo "Backend deployment has no verified startup migration command; account features stay disabled."
+          fi
           kubectl -n bonvoy rollout status deployment/backend --timeout=5m
 
           kubectl -n bonvoy set image deployment/frontend frontend="$FRONTEND_IMAGE"

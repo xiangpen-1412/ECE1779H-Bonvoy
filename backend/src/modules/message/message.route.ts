@@ -1,8 +1,10 @@
+import { TLSSocket } from "node:tls";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 
 import { AppError } from "../../common/errors/app-error.js";
 import { ResultBodyFactory } from "../../common/response/result-body-factory.js";
+import { httpConfig } from "../../config/http.js";
 import { requireTrustedOrigin } from "../../middleware/require-trusted-origin.js";
 import { requireJsonBody } from "../../middleware/request-basic-guard.js";
 import { getConversation, listConversations, listMessages, sendMessage, startConversation } from "./message.service.js";
@@ -64,12 +66,44 @@ function sendResult<T>(req: Request, res: Response, data: T, status = 200) {
     res.status(status).json(body);
 }
 
+function hasHttpsFrontendOrigin() {
+    try {
+        const origin = new URL(httpConfig.frontendOrigin);
+        return origin.protocol === "https:" && origin.origin === httpConfig.frontendOrigin;
+    } catch {
+        return false;
+    }
+}
+
+messageRouter.use((req, _res, next) => {
+    if (process.env.ENABLE_PRIVATE_MESSAGING !== "true"
+        || !(req.socket instanceof TLSSocket)
+        || req.socket.encrypted !== true
+        || !hasHttpsFrontendOrigin()) {
+        return next(new AppError({
+            statusCode: 404,
+            code: "PRIVATE_MESSAGING_UNAVAILABLE",
+            message: "Private messaging is unavailable.",
+        }));
+    }
+
+    next();
+});
+
+messageRouter.use(requireTrustedOrigin);
+
+messageRouter.get("/availability", (req, res) => {
+    viewer(req);
+    res.set("Cache-Control", "private, no-store");
+    sendResult(req, res, { enabled: true });
+});
+
 messageRouter.get("/", async (req, res) => {
     const { limit, cursor } = parse(inboxQuery, req.query);
     sendResult(req, res, await listConversations(viewer(req), limit, cursor));
 });
 
-messageRouter.post("/", requireTrustedOrigin, requireJsonBody, async (req, res) => {
+messageRouter.post("/", requireJsonBody, async (req, res) => {
     const { recipientId, ...input } = parse(startInput, req.body);
     sendResult(req, res, await startConversation(viewer(req), recipientId, input), 201);
 });
@@ -85,7 +119,7 @@ messageRouter.get("/:id/messages", async (req, res) => {
     sendResult(req, res, await listMessages(viewer(req), id, limit, after ?? cursor, after !== undefined));
 });
 
-messageRouter.post("/:id/messages", requireTrustedOrigin, requireJsonBody, async (req, res) => {
+messageRouter.post("/:id/messages", requireJsonBody, async (req, res) => {
     const { id } = parse(threadParams, req.params);
     sendResult(req, res, await sendMessage(viewer(req), id, parse(sendInput, req.body)), 201);
 });

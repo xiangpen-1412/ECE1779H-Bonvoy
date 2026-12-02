@@ -14,14 +14,20 @@ const emailWindowMs = 60 * 60_000;
 const emailWindowLimit = 3;
 const minimumResponseMs = 200;
 
-export function requirePasswordResetOrigin(tls: boolean): string {
+export function passwordResetOrigin(tls: boolean): string | null {
     const origin = URL.parse(httpConfig.frontendOrigin);
-    if (
-        !tls ||
-        process.env.PASSWORD_RESET_ENABLED !== "true" ||
-        origin?.protocol !== "https:" ||
-        origin.origin !== httpConfig.frontendOrigin
-    ) {
+    return tls &&
+        process.env.BONVOY_BACKEND_TLS_ENABLED === "true" &&
+        process.env.BONVOY_PASSWORD_RESET_ENABLED === "true" &&
+        origin?.protocol === "https:" &&
+        origin.origin === httpConfig.frontendOrigin
+        ? origin.origin
+        : null;
+}
+
+export function requirePasswordResetOrigin(tls: boolean): string {
+    const origin = passwordResetOrigin(tls);
+    if (!origin) {
         throw new AppError({
             statusCode: 503,
             code: "PASSWORD_RESET_UNAVAILABLE",
@@ -29,7 +35,7 @@ export function requirePasswordResetOrigin(tls: boolean): string {
         });
     }
 
-    return origin.origin;
+    return origin;
 }
 
 export async function preparePasswordResetEmail(

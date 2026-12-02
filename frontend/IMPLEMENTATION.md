@@ -19,6 +19,14 @@ photography and a search entry point; protected screens redirect to login.
 
 ## Private messaging
 
+Private messaging is off by default. To enable it, set
+`ENABLE_PRIVATE_MESSAGING=true` on the backend and configure direct TLS with
+`BONVOY_BACKEND_TLS_ENABLED=true`, `HTTPS_CERT_PATH`, and `HTTPS_KEY_PATH`.
+Set `FRONTEND_ORIGIN` to the canonical HTTPS frontend origin. The browser page
+and API must both use HTTPS. The inbox and profile message action require a
+successful authenticated availability check. When messaging
+is unavailable, /messages offers the sample conversation preview.
+
 Verified travelers can open a private conversation using the Message action on
 another traveler's profile. The Messages inbox shows saved conversations, and
 each thread can load older messages and send plain text. Send retries with the

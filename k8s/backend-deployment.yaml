@@ -30,6 +30,12 @@ spec:
             - secretRef:
                 name: bonvoy-gmail
           env:
+            - name: ENABLE_PRIVATE_MESSAGING
+              value: "false"
+            - name: BONVOY_PASSWORD_RESET_ENABLED
+              value: "false"
+            - name: BONVOY_BACKEND_TLS_ENABLED
+              value: "false"
             - name: FRONTEND_ORIGIN
               valueFrom:
                 configMapKeyRef:

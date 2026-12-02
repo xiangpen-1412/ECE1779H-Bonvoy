@@ -5,6 +5,7 @@ import type {
     LoginResponse,
     LogoutResponse,
     MeResponse,
+    PasswordRecoveryStatusResponse,
     RegisterInput,
     RegisterResponse,
     ResendVerificationResponse,
@@ -19,6 +20,7 @@ const AUTH_ENDPOINTS = {
     register: "/api/auth/register",
     verifyEmail: "/api/auth/verify-email",
     resendVerification: "/api/auth/resend-verification",
+    passwordRecoveryStatus: "/api/auth/password-recovery-status",
     forgotPassword: "/api/auth/forgot-password",
     resetPassword: "/api/auth/reset-password",
 } as const;
@@ -44,6 +46,14 @@ export const authApi = {
         return request<ResendVerificationResponse>(AUTH_ENDPOINTS.resendVerification, {
             ...publicPost,
             body: { email },
+        });
+    },
+    passwordRecoveryStatus: (signal: AbortSignal) => {
+        return request<PasswordRecoveryStatusResponse>(AUTH_ENDPOINTS.passwordRecoveryStatus, {
+            auth: false,
+            skipAuthRefresh: true,
+            cache: "no-store",
+            signal,
         });
     },
     forgotPassword: (email: string) => {

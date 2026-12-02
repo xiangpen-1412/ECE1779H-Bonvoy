@@ -1,3 +1,4 @@
+import type { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 
 import {
@@ -43,6 +44,7 @@ import {AppError} from "../../common/errors/app-error.js";
 import { logoutSession } from "./services/logout.service.js";
 import {
     deliverPasswordResetEmail,
+    passwordResetOrigin,
     preparePasswordResetEmail,
     requirePasswordResetOrigin,
     resetPassword,
@@ -56,6 +58,10 @@ authRouter.use((_req, res, next) => {
 })
 
 authRouter.use(cookieParser());
+
+function usesTls(socket: Socket) {
+    return socket instanceof TLSSocket && socket.encrypted === true;
+}
 
 authRouter.post(
     "/login",
@@ -251,13 +257,21 @@ authRouter.post(
     },
 );
 
+authRouter.get("/password-recovery-status", requireTrustedOrigin, (req, res) => {
+    const body = ResultBodyFactory.ok({ available: passwordResetOrigin(usesTls(req.socket)) !== null });
+    body.path = req.baseUrl + req.path;
+    body.method = req.method;
+    body.requestId = res.locals.requestId;
+    res.status(200).json(body);
+});
+
 authRouter.post(
     "/forgot-password",
     passwordResetRequestRateLimiter,
     requireTrustedOrigin,
     requireJsonBody,
     async (req, res) => {
-        const origin = requirePasswordResetOrigin(req.socket instanceof TLSSocket);
+        const origin = requirePasswordResetOrigin(usesTls(req.socket));
         const { email } = parseAuthEmailInput(req.body);
         const message = await preparePasswordResetEmail(email, origin);
 
@@ -280,7 +294,7 @@ authRouter.post(
     requireTrustedOrigin,
     requireJsonBody,
     async (req, res) => {
-        requirePasswordResetOrigin(req.socket instanceof TLSSocket);
+        requirePasswordResetOrigin(usesTls(req.socket));
         await resetPassword(parseResetPasswordInput(req.body));
         clearRefreshCookie(res);
 
