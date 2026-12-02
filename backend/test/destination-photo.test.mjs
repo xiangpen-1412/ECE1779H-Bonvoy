@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createDestinationPhotoLookup } from "../src/modules/destination/services/destination-photo-provider.ts";
+import { createDestinationPhotoLookup, findWikidataImage } from "../src/modules/destination/services/destination-photo-provider.ts";
 
 const springfieldIllinois = { lat: 39.798, lon: -89.644, title: "Springfield" };
 const springfieldMassachusetts = { lat: 42.1015, lon: -72.5898, title: "Springfield" };
@@ -56,6 +56,65 @@ function commonsPhoto(id, file, coordinates, overrides = {}) {
         }],
     };
 }
+
+const statement = (value, rank = "normal") => ({ rank, mainsnak: { datavalue: { value } } });
+const earth = { latitude: 39.798, longitude: -89.644, globe: "http://www.wikidata.org/entity/Q2" };
+
+test("reviewed landmark media loads without third-party calls and preserves usage decisions", async () => {
+    const lookup = createDestinationPhotoLookup({ fetch: () => assert.fail("Unexpected remote request") });
+    const photo = await lookup({ provider: "wikidata", canonicalPlaceId: "Q131013" });
+    assert.match(photo.src, /Q131013\.webp$/);
+    assert.ok(photo.credit.author && photo.credit.licenseUrl);
+    assert.equal(photo.fallback.kind, "map");
+    for (const id of ["Q12495", "Q10285"]) {
+        const image = await lookup({ provider: "wikidata", canonicalPlaceId: id });
+        assert.equal(image.kind, "map");
+        assert.equal(image.credit.source, "https://www.wikidata.org/wiki/" + id);
+    }
+});
+
+test("new Wikidata destinations resolve ranked, licensed P18 images and retain a coordinate-map fallback", async () => {
+    const id = "Q987654321";
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: () => assert.fail("Wikidata does not use a geocoder"),
+        fetch: async url => {
+            if (url.hostname === "www.wikidata.org") {
+                assert.equal(url.searchParams.get("ids"), id);
+                return Response.json({ entities: { [id]: { id, claims: {
+                    P18: [statement("Deprecated.jpg", "deprecated"), statement("Ordinary.jpg"), statement("The monument.jpg", "preferred")],
+                    P625: [statement(earth)],
+                } } } });
+            }
+            assert.equal(url.searchParams.get("titles"), "File:The monument.jpg|File:Ordinary.jpg");
+            const image = commonsPhoto(77, "The_monument.jpg", springfieldIllinois);
+            delete image.coordinates;
+            image.imageinfo[0].width = 1200;
+            image.imageinfo[0].height = 1600;
+            return Response.json({ query: { pages: [commonsPhoto(98, "Unrelated.jpg", springfieldIllinois), image] } });
+        },
+    });
+    const photo = await lookup({ provider:"wikidata", canonicalPlaceId:id });
+    assert.equal(photo?.id, "commons-77");
+    assert.equal(photo.credit.author, "Ada & Bea");
+    assert.equal(photo.fallback?.kind, "map");
+    assert.equal(photo.fallback.src, "/destination-location-map?lat=39.79800&lon=-89.64400");
+});
+
+test("unusable P18 files use only the exact entity's valid Earth coordinate", async () => {
+    const id = "Q987654321";
+    const photo = await findWikidataImage(id, async url => {
+        if (url.hostname === "www.wikidata.org") return Response.json({ entities: { [id]: {id, claims:{
+            P18:[statement("Wrong license.jpg")], P625:[statement(earth)],
+        }} }});
+        const im = commonsPhoto(88, "Wrong_license.jpg", springfieldIllinois);
+        im.imageinfo[0].extmetadata.LicenseUrl.value = "https://creativecommons.org/licenses/by-nc/4.0/";
+        return Response.json({query:{pages:[im]}});
+    });
+    assert.equal(photo.kind, "map");
+    assert.equal(await findWikidataImage(id, async () => Response.json({entities:{[id]:{id:"Q1",claims:{P625:[statement(earth)]}}}})), null);
+    assert.equal(await findWikidataImage(id, async () => Response.json({entities:{[id]:{id,claims:{P625:[statement({...earth,globe:"Mars"})]}}}})), null);
+    assert.equal(await findWikidataImage("bad-id", () => assert.fail("An invalid ID must not generate a request")), null);
+});
 
 test("uses canonical public coordinates to distinguish same-name towns and returns attribution", async () => {
     const seen = [];

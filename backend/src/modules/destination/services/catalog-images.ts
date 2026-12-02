@@ -3,6 +3,8 @@ export type DestinationImage = {
     src: string;
     kind?: "map";
     objectPosition?: string;
+    fallback?: DestinationImage;
+    changes?: string;
     credit: { author: string; title: string; source: string; original?: string; license: string; licenseUrl: string };
 };
 

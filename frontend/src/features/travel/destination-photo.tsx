@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { travelApi, type DestinationImage } from "./travel-api";
 
 export function useDestinationPhoto(id: string | undefined, localCover: string | null) {
-    const [failed, setFailed] = useState<string | null>(null);
+    const [failed, setFailed] = useState<string[]>([]);
     const [decoded, setDecoded] = useState<string | null>(null);
     const { data } = useQuery({
         queryKey: ["destination-photo", id],
@@ -14,14 +14,14 @@ export function useDestinationPhoto(id: string | undefined, localCover: string |
         staleTime: query => query.state.data ? 30 * 60_000 : 60_000,
         retry: false,
     });
-    const candidate = data && !localCover && failed !== data.src ? data : null;
+    const candidate = !localCover ? [data, data?.fallback].find(image => image && !failed.includes(image.src)) ?? null : null;
     const commons = candidate ? {
         src: candidate.src,
         objectPosition: candidate.objectPosition,
         mapLabel: candidate.kind === "map" ? candidate.credit.title : undefined,
         decoded: decoded === candidate.src,
         onDecoded: () => setDecoded(candidate.src),
-        onError: () => setFailed(candidate.src),
+        onError: () => setFailed(previous => previous.includes(candidate.src) ? previous : [...previous, candidate.src]),
     } : undefined;
     return { online: commons?.decoded ? candidate : null, src: localCover, commons };
 }
@@ -37,5 +37,6 @@ export function DestinationPhotoCredit({ photo }: { photo: DestinationImage | nu
         </a>
         {" · "}
         <a href={licenseUrl} referrerPolicy="no-referrer">{license}</a>
+        {photo.changes && <> · {photo.changes}</>}
     </small>;
 }

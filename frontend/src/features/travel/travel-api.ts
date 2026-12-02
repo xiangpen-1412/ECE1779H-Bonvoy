@@ -10,6 +10,8 @@ type PlaceRef = { id: string; slug: string; name: string; country: string | null
 export type DestinationImage = Pick<CommonsPhoto, "id" | "src"> & {
     kind?: "map";
     objectPosition?: string;
+    fallback?: DestinationImage;
+    changes?: string;
     credit: Omit<CommonsPhoto["credit"], "original">;
 };
 type ApiDestination = PlaceRef & { summary: string | null; tags: string[]; averageRating?: number | null; ratingCount?: number };
