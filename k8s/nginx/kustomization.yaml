@@ -4,7 +4,11 @@ namespace: bonvoy
 resources:
   - deployment.yaml
   - service.yaml
+  - certificate.yaml
 configMapGenerator:
   - name: nginx-config
     files:
       - default.conf
+  - name: bonvoy-certbot
+    files:
+      - renew.py

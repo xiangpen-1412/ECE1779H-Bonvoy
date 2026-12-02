@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bonvoy-certbot
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bonvoy-certbot
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["bonvoy-ip-tls"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bonvoy-certbot
+subjects:
+  - kind: ServiceAccount
+    name: bonvoy-certbot
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: bonvoy-certbot
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bonvoy-acme
+spec:
+  selector:
+    app: bonvoy-acme
+  ports:
+    - port: 8080
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bonvoy-certbot
+spec:
+  schedule: "17 */8 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 420
+      template:
+        metadata:
+          labels:
+            app: bonvoy-acme
+        spec:
+          restartPolicy: Never
+          serviceAccountName: bonvoy-certbot
+          containers:
+            - name: certbot
+              image: certbot/certbot:v5.4.0
+              command: ["python", "/scripts/renew.py"]
+              env:
+                - name: PUBLIC_IP
+                  value: "104.248.107.19"
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+          volumes:
+            - name: scripts
+              configMap:
+                name: bonvoy-certbot
