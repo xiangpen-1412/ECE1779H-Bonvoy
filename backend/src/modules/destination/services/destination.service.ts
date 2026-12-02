@@ -10,7 +10,7 @@ const lookupDestinationPhoto = createDestinationPhotoLookup();
 export async function getDestinationPhoto(destinationId: string) {
     const destination = await prisma.destination.findUnique({
         where: { id: destinationId },
-        select: { provider: true, canonicalPlaceId: true, tags: true },
+        select: { provider: true, canonicalPlaceId: true },
     });
     if (!destination) {
         throw new AppError({

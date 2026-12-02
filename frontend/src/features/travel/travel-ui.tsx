@@ -42,7 +42,8 @@ export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", cl
         <div className={className}>
             {!src && !commons?.decoded && <Mountain size={36} aria-hidden="true" />}
             {src && <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)} />}
-            {commons && <Image key={commons.src} src={commons.src} alt={alt} fill sizes={sizes} unoptimized
+            {commons && <Image key={commons.src} src={commons.src} alt={commons.mapLabel ?? alt} fill sizes={sizes} unoptimized
+                style={{ objectPosition: commons.objectPosition, objectFit: commons.mapLabel ? "contain" : undefined }}
                 className={commons.decoded ? undefined : "destination-picture-pending"}
                 crossOrigin="anonymous" referrerPolicy="no-referrer" aria-hidden={!commons.decoded || undefined}
                 onLoad={event => {

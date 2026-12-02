@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { CommonsPhoto } from "./hero-photo";
-import { travelApi } from "./travel-api";
+import { travelApi, type DestinationImage } from "./travel-api";
 
 export function useDestinationPhoto(id: string | undefined, localCover: string | null) {
     const [failed, setFailed] = useState<string | null>(null);
@@ -18,6 +17,8 @@ export function useDestinationPhoto(id: string | undefined, localCover: string |
     const candidate = data && !localCover && failed !== data.src ? data : null;
     const commons = candidate ? {
         src: candidate.src,
+        objectPosition: candidate.objectPosition,
+        mapLabel: candidate.kind === "map" ? candidate.credit.title : undefined,
         decoded: decoded === candidate.src,
         onDecoded: () => setDecoded(candidate.src),
         onError: () => setFailed(candidate.src),
@@ -27,11 +28,13 @@ export function useDestinationPhoto(id: string | undefined, localCover: string |
 
 export type DestinationPhotoCandidate = NonNullable<ReturnType<typeof useDestinationPhoto>["commons"]>;
 
-export function DestinationPhotoCredit({ photo }: { photo: CommonsPhoto | null }) {
+export function DestinationPhotoCredit({ photo }: { photo: DestinationImage | null }) {
     if (!photo) return null;
     const { author, title, source, license, licenseUrl } = photo.credit;
     return <small className="destination-photo-credit">
-        <a href={source} referrerPolicy="no-referrer" title={title} aria-label={title + " by " + author + " on Wikimedia Commons"}>Photo by {author}</a>
+        <a href={source} referrerPolicy="no-referrer" title={title} aria-label={title + " by " + author}>
+            {photo.kind === "map" ? "Location map · " : "Photo by "}{author}
+        </a>
         {" · "}
         <a href={licenseUrl} referrerPolicy="no-referrer">{license}</a>
     </small>;

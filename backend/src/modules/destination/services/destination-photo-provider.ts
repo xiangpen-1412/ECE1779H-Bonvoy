@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AppError } from "../../../common/errors/app-error.js";
 import { geoapifyPlaceIdSchema } from "../../place/schemas/place.schemas.js";
 import { getPlaceDetailsProperties } from "../../place/services/place.service.js";
+import { catalogImages, type DestinationImage } from "./catalog-images.js";
 
 const commonsEndpoint = "https://commons.wikimedia.org/w/api.php";
 const commonsAgent = "Bonvoy/1.0 (https://github.com/xiangpen-1412/ECE1779H-Bonvoy)";
@@ -41,20 +42,6 @@ type Coordinates = { lat: number; lon: number };
 type CatalogPlace = {
     provider: string | null;
     canonicalPlaceId: string | null;
-    tags: string[];
-};
-
-type DestinationPhoto = {
-    id: string;
-    src: string;
-    credit: {
-        author: string;
-        title: string;
-        source: string;
-        original: string;
-        license: string;
-        licenseUrl: string;
-    };
 };
 
 const settlements = /^(?:city|town|village|hamlet|municipality)$/u;
@@ -63,7 +50,6 @@ const naturalCategories = /^(?:national_park|beach|island|leisure\.park(?:\.natu
 const naturalFeatures = /^(?:bay|beach|cape|cliff|glacier|heath|peak|ridge|sand|volcano|water|wetland|wood)$/u;
 const privateCategories = /^(?:building|accommodation|residential)(?:\.|$)|^access\.(?:private|no|customers|permit)(?:\.|$)/u;
 const publicAccess = /^(?:yes|public|permissive|designated)$/u;
-const catalogGeographicTags = new Set(["city", "nature", "mountains", "coast"]);
 
 function publicCoordinates(details: unknown, canonicalId: string) {
     const parsed = providerDetails.safeParse(details);
@@ -216,7 +202,7 @@ function parseCandidate(candidate: unknown, place: Coordinates & { radius: numbe
         return null;
     }
 
-    const photo: DestinationPhoto = {
+    const photo: DestinationImage = {
         id: "commons-" + page.pageid,
         src: thumbnail.href,
         credit: { author, title, source: source.href, original: original.href, ...license },
@@ -311,8 +297,8 @@ export function createDestinationPhotoLookup({
     fetch: request = (...args) => fetch(...args),
     now = Date.now,
 }: LookupOptions = {}) {
-    const cache = new Map<string, { photo: DestinationPhoto | null; expires: number }>();
-    const pending = new Map<string, Promise<DestinationPhoto | null>>();
+    const cache = new Map<string, { photo: DestinationImage | null; expires: number }>();
+    const pending = new Map<string, Promise<DestinationImage | null>>();
     let retryAt = 0;
 
     async function discover(id: string) {
@@ -328,10 +314,12 @@ export function createDestinationPhotoLookup({
         }
     }
 
-    return async (place: CatalogPlace): Promise<DestinationPhoto | null> => {
-        if (place.provider !== "geoapify" || !place.tags.some(tag => catalogGeographicTags.has(tag))) return null;
+    return async (place: CatalogPlace): Promise<DestinationImage | null> => {
+        if (place.provider !== "geoapify") return null;
         const id = geoapifyPlaceIdSchema.safeParse(place.canonicalPlaceId);
         if (!id.success) return null;
+        const catalogImage = catalogImages.get(id.data);
+        if (catalogImage) return catalogImage;
 
         const cached = cache.get(id.data);
         if (cached && cached.expires > now()) return cached.photo;
