@@ -220,6 +220,8 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .comment-line { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .6rem; padding-block: .75rem; border-bottom: 1px solid var(--line); }
 .place-result { grid-template-columns: minmax(0, 1fr) auto; }
 .place-result .comment-copy { overflow-wrap: anywhere; }
+.place-alternatives { margin-top: .75rem; }
+.place-alternatives summary { color: var(--muted); cursor: pointer; }
 .comment-line p { white-space: pre-wrap; }
 .comment-copy { display: grid; gap: .2rem; }
 .story-photo { margin-block: 1.25rem; max-height: 680px; width: 100%; object-fit: contain; border-radius: 12px; background: var(--sage); }

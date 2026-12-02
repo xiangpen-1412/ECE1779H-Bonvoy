@@ -17,6 +17,7 @@ export type Destination = ApiDestination & { coverImagePath: string | null };
 export type PlaceSuggestion = {
     placeId: string; name: string; subtitle: string | null; attribution: string;
     country?: string | null; city?: string | null; region?: string | null;
+    countryCode?: string; regionName?: string; resultType?: string;
 };
 type ImageMetadata = { mimeType: string; size: number };
 type ApiPost = { id: string; title: string; author: Person; destination: PlaceRef | null; content?: string; excerpt?: string; tags: string[]; image: ImageMetadata | null; createdAt: string; updatedAt: string; likeCount: number };

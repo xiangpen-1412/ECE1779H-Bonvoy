@@ -19,6 +19,8 @@ export const placeSchema = z.object({
     state_code: z.string().nullish().catch(undefined),
     country: z.string().nullish(),
     country_code: z.string().nullish().catch(undefined),
+    lat: z.number().min(-90).max(90).nullish().catch(undefined),
+    lon: z.number().min(-180).max(180).nullish().catch(undefined),
     categories: z.array(z.string()).nullish().catch(undefined),
     result_type: z.string().nullish().catch(undefined),
     catering: z.object({ cuisine: z.string().nullish() }).nullish().catch(undefined),
@@ -34,6 +36,21 @@ export const placeSchema = z.object({
         }).nullish().catch(undefined),
     }).nullish(),
 });
+
+type GeoapifyPlace = z.infer<typeof placeSchema>;
+
+// Assigned ISO 3166-1 alpha-2 codes. ICU also recognizes reserved and retired region codes.
+const countryCodes = new Set(`
+    AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BU
+    BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER
+    ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID
+    IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV
+    LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR
+    NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL
+    SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC
+    VE VG VI VN VU WF WS YE YT ZA ZM ZW
+`.trim().split(/\s+/u));
+const duplicateDistanceMeters = 5;
 
 const searchResponseSchema = z.object({
     results: z.array(z.unknown()),
@@ -92,7 +109,7 @@ export async function requestGeoapify(
     }
 }
 
-export function toSuggestion(place: z.infer<typeof placeSchema>) {
+export function toSuggestion(place: GeoapifyPlace) {
     const name = place.name || place.address_line1 || place.formatted;
 
     if (!name) {
@@ -105,11 +122,14 @@ export function toSuggestion(place: z.infer<typeof placeSchema>) {
     const source = place.datasource?.attribution || place.datasource?.sourcename;
     const city = place.city?.trim() || place.town?.trim() || place.village?.trim() ||
         place.district?.trim() || place.county?.trim() || null;
-    const countryCode = place.country_code?.trim().toUpperCase();
+    const providerCountryCode = place.country_code?.trim().toUpperCase();
+    const countryCode = providerCountryCode && countryCodes.has(providerCountryCode) ? providerCountryCode : undefined;
     const stateCode = place.state_code?.trim().toUpperCase();
+    const regionName = place.state?.trim();
+    const resultType = place.result_type?.trim();
     const region = (countryCode === "CA" || countryCode === "US") && stateCode && /^[A-Z]{2}$/u.test(stateCode)
         ? stateCode
-        : place.state?.trim() || null;
+        : regionName || null;
 
     return {
         placeId: place.place_id,
@@ -119,7 +139,45 @@ export function toSuggestion(place: z.infer<typeof placeSchema>) {
         region,
         country: place.country?.trim() || null,
         attribution: source ? `Powered by Geoapify · ${source}` : "Powered by Geoapify",
+        ...(countryCode && { countryCode }),
+        ...(resultType && { resultType }),
+        ...(regionName && { regionName }),
     };
+}
+
+type PlaceSuggestion = NonNullable<ReturnType<typeof toSuggestion>>;
+
+function comparisonText(value?: string | null) {
+    return value?.normalize("NFC").trim().toLowerCase().replace(/\s+/gu, " ") ?? "";
+}
+
+function duplicateIdentity(place: GeoapifyPlace, suggestion: PlaceSuggestion) {
+    const name = comparisonText(place.name);
+    const address = comparisonText(place.formatted);
+    const type = comparisonText(suggestion.resultType);
+    const city = comparisonText(suggestion.city);
+    const regionName = comparisonText(suggestion.regionName);
+    const country = comparisonText(suggestion.country);
+    const { lat, lon } = place;
+    if (!name || !address || name === address || !type || lat == null || lon == null ||
+        (!city && !regionName) || (!country && !suggestion.countryCode)) return null;
+
+    const key = JSON.stringify([
+        name, address, type, city, comparisonText(suggestion.region), regionName, country, suggestion.countryCode,
+    ]);
+    return { key, lat, lon };
+}
+
+type DuplicateIdentity = NonNullable<ReturnType<typeof duplicateIdentity>>;
+
+function isCoLocated(first: DuplicateIdentity, second: DuplicateIdentity) {
+    const meanLatitudeRadians = (first.lat + second.lat) * Math.PI / 360;
+    const distanceDegrees = Math.hypot(
+        first.lat - second.lat,
+        (first.lon - second.lon) * Math.cos(meanLatitudeRadians),
+    );
+    // Local distance approximation for near-identical provider geometry.
+    return distanceDegrees * 111_700 <= duplicateDistanceMeters;
 }
 
 export async function searchPlaces(query: string) {
@@ -134,17 +192,23 @@ export async function searchPlaces(query: string) {
         throw placeUnavailable();
     }
 
-    const items = [];
+    const items: PlaceSuggestion[] = [];
+    const placeIds = new Set<string>();
+    const acceptedIdentities: DuplicateIdentity[] = [];
 
     for (const candidate of result.data.results) {
         const place = placeSchema.safeParse(candidate);
+        if (!place.success) continue;
 
-        if (place.success) {
-            const suggestion = toSuggestion(place.data);
-            if (suggestion) {
-                items.push(suggestion);
-            }
-        }
+        const suggestion = toSuggestion(place.data);
+        if (!suggestion || placeIds.has(suggestion.placeId)) continue;
+        placeIds.add(suggestion.placeId);
+
+        const identity = duplicateIdentity(place.data, suggestion);
+        if (identity && acceptedIdentities.some(accepted => accepted.key === identity.key && isCoLocated(accepted, identity))) continue;
+
+        items.push(suggestion);
+        if (identity) acceptedIdentities.push(identity);
     }
 
     return { items };
@@ -194,7 +258,7 @@ export async function getPlaceDetails(placeId: string) {
     };
 }
 
-function destinationTags(place: z.infer<typeof placeSchema>) {
+function destinationTags(place: GeoapifyPlace) {
     const tags = new Set<string>();
     const raw = place.datasource?.raw;
     const categories = place.categories ?? [];
