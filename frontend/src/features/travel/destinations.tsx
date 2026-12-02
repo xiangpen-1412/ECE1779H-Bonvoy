@@ -36,7 +36,7 @@ export function FeaturedDestinations() {
     if (!viewerId) return null;
     return <section className="shell page-section" aria-labelledby="destination-title">
         <div className="section-heading">
-            <div><h2 className="section-title" id="destination-title">{personalized ? "Recommended for you" : "Places to linger"}</h2></div>
+            <div><h2 className="section-title" id="destination-title">{personalized ? "Recommended for you" : "Places to go"}</h2></div>
             <Link href={personalized ? "/recommendations" : "/explore"} className="text-link">{personalized ? "See all recommendations" : "All destinations"}</Link>
         </div>
         {result.isPending && <CardsLoading label="Loading destinations" />}
