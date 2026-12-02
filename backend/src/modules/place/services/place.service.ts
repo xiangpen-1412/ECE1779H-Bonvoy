@@ -136,7 +136,7 @@ export async function searchPlaces(query: string) {
     return { items };
 }
 
-export async function getPlaceRecord(placeId: string) {
+export async function getPlaceDetailsProperties(placeId: string) {
     const response = await requestGeoapify("/v2/place-details", {
         id: placeId,
         features: "details",
@@ -152,7 +152,12 @@ export async function getPlaceRecord(placeId: string) {
         throw placeNotFound();
     }
 
-    const record = placeSchema.safeParse(feature.properties);
+    return feature.properties;
+}
+
+export async function getPlaceRecord(placeId: string) {
+    const properties = await getPlaceDetailsProperties(placeId);
+    const record = placeSchema.safeParse(properties);
     if (!record.success) {
         throw placeUnavailable();
     }
