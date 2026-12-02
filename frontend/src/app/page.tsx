@@ -38,7 +38,7 @@ export default function HomePage() {
             <FeaturedDestinations />
             <section className="journal-section" aria-labelledby="journal-title">
                 <div className="shell page-section">
-                    <div className="section-heading"><h2 className="section-title" id="journal-title">The latest dispatches</h2></div>
+                    <div className="section-heading"><h2 className="section-title" id="journal-title">Latest</h2></div>
                     <PostFeed limit={6} />
                 </div>
             </section>
