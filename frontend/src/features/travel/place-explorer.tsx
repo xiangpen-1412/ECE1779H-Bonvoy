@@ -48,7 +48,7 @@ export function PlaceExplorer() {
                 </select>
             </label>
             <ul className="comment-list">
-                {places.data?.items.map(place => <li className="comment-line" key={place.placeId}>
+                {places.data?.items.map(place => <li className="comment-line place-result" key={place.placeId}>
                     <div className="comment-copy"><strong>{place.name}</strong><p>{place.subtitle}</p><small>{place.attribution}</small></div>
                     <button className="button button-secondary" type="button" disabled={visit.isPending} onClick={() => visit.mutate(place.placeId)}>
                         {visit.isPending && visit.variables === place.placeId ? "Recording…" : "Mark visited"}

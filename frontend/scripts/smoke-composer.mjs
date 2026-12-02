@@ -30,7 +30,7 @@ const oldHasReplied = new Promise(resolve => { finishOld = resolve; });
 
 const browser = await playwright.chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
 try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
     await context.route("**/*", async route => {
         const request = route.request();
         const url = new URL(request.url());
@@ -61,8 +61,13 @@ try {
         if (path === "/api/places/search") {
             const q = url.searchParams.get("q");
             if (q === "old location") await oldCanReply;
-            await ok({ items: [{ placeId: q === "new location" ? "selected_fixture_42" : "stale_fixture_7",
-                name: q === "new location" ? "New place fixture" : "Stale place fixture", subtitle: "Toronto", attribution: "Synthetic map credit" }] }).catch(() => {});
+            const items = q === "old location"
+                ? [{ placeId: "stale_fixture_7", name: "Stale place fixture", subtitle: "Toronto", attribution: "Synthetic map credit" }]
+                : [
+                    { placeId: "selected_fixture_42", name: "New place fixture", subtitle: "Toronto", attribution: "Synthetic map credit" },
+                    { placeId: "other_fixture_43", name: "Another place fixture", subtitle: "Ontario", attribution: "Synthetic map credit" },
+                ];
+            await ok({ items }).catch(() => {});
             if (q === "old location") finishOld();
             return;
         }
@@ -111,20 +116,62 @@ try {
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("link", { name: "Cancel", exact: true }).click();
     assert.match(page.url(), /posts\/new/);
-    const search = page.getByLabel("Find a destination");
-    const oldSent = page.waitForRequest(request => new URL(request.url()).searchParams.get("q") === "old location");
+    const search = page.getByRole("combobox", { name: "Find a destination" });
+    const suggestions = page.getByRole("listbox", { name: "Place suggestions" });
+    const selectedDestination = page.getByRole("button", { name: "Clear destination" }).locator("..");
+    await selectedDestination.getByText("A saved place", { exact: true }).waitFor();
+    const formPositions = () => page.evaluate(() => [
+        document.querySelector("legend"),
+        document.querySelector('input[type="file"]'),
+    ].map(element => {
+        const rect = element.getBoundingClientRect();
+        return [rect.left + window.scrollX, rect.top + window.scrollY];
+    }));
+    const beforeSearch = await formPositions();
+    const oldSent = page.waitForRequest(request => request.method() === "GET" && new URL(request.url()).searchParams.get("q") === "old location");
     await search.fill("old location");
     await oldSent;
+    assert.deepEqual(await formPositions(), beforeSearch, "loading must not move Categories or Photo");
     await search.fill("new location");
-    await page.getByRole("button", { name: /New place fixture/ }).click();
+    const newPlace = suggestions.getByRole("option", { name: /New place fixture/ });
+    await newPlace.waitFor();
+    assert.equal(await search.getAttribute("aria-expanded"), "true");
+    assert.deepEqual(await formPositions(), beforeSearch, "suggestions must not move Categories or Photo");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "suggestions must fit the mobile viewport");
+    await newPlace.tap();
+    await suggestions.waitFor({ state: "hidden" });
+    assert.equal(await search.inputValue(), "");
+    await selectedDestination.getByText(/^New place fixture/).waitFor();
+    assert.equal(await selectedDestination.getByText("· Synthetic map credit", { exact: true }).isVisible(), true);
     releaseOld();
     await oldHasReplied;
     assert.equal(await page.getByText("Stale place fixture").count(), 0);
-    await search.fill("");
+    assert.equal(await search.getAttribute("aria-expanded"), "false");
+
+    await search.fill("another query");
+    await suggestions.waitFor();
+    await search.press("ArrowUp");
+    const otherPlace = suggestions.getByRole("option", { name: /Another place fixture/ });
+    assert.equal(await search.getAttribute("aria-activedescendant"), await otherPlace.getAttribute("id"));
+    await search.press("Escape");
+    await suggestions.waitFor({ state: "hidden" });
+    await selectedDestination.getByText(/^New place fixture/).waitFor();
+    await search.fill("try again");
+    await suggestions.waitFor();
+    await search.press("Enter");
+    assert.equal(await suggestions.isVisible(), true, "Enter without an active suggestion must leave the form open");
+    assert.equal(requests.posts.length, 0, "Enter in the search field must not publish the story");
+    await search.press("ArrowDown");
+    await search.press("ArrowDown");
+    await search.press("Enter");
+    await suggestions.waitFor({ state: "hidden" });
+    await selectedDestination.getByText(/^Another place fixture/).waitFor();
+    assert.equal(await search.inputValue(), "");
+    assert.equal(requests.posts.length, 0, "selecting a suggestion with Enter must not publish the story");
     await page.locator('input[type="file"]').setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: png });
     await page.getByRole("button", { name: "Publish post" }).click();
     await page.getByRole("alert").filter({ hasText: "Your story was saved" }).waitFor();
-    assert.deepEqual(requests.posts, [{ title: post.title, content: post.content, tags: [], placeId: "selected_fixture_42" }]);
+    assert.deepEqual(requests.posts, [{ title: post.title, content: post.content, tags: [], placeId: "other_fixture_43" }]);
     assert.equal(requests.uploads.length, 1);
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith("bonvoy:draft:")).length), 0);
     await page.getByRole("button", { name: "Retry photo upload" }).click();
@@ -195,7 +242,7 @@ try {
     await page.getByRole("alert").filter({ hasText: "Invalid email or password." }).waitFor();
     assert.match(page.url(), /login/);
     assert.deepEqual(unexpected, []);
-    console.log("PASS: draft recovery, navigation cancellation, download links, bookmarks, visit ratings, failed login, stale place search superseded, selected external ID retained (no local ID), failed multipart retry reused the single saved post, and editing removes a hashtag without promoting it into a category.");
+    console.log("PASS: draft recovery, navigation cancellation, downloads, bookmarks, visit ratings, failed login, stationary Categories and Photo during place search, mobile tap and keyboard selection, Escape, stale search superseded, external ID retained, multipart retry, and legacy category handling.");
 } finally {
     releaseOld();
     await browser.close();

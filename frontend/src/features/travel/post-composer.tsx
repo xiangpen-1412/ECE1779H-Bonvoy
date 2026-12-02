@@ -1,14 +1,14 @@
 "use client";
 
 import { useUnsavedChanges } from "@/lib/forms/use-unsaved-changes";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus } from "lucide-react";
 import { isApiError } from "@/lib/api/api-erros";
-import { describeFailure, postKey, refreshPosts, travelApi, type Post } from "./travel-api";
+import { describeFailure, postKey, refreshPosts, travelApi, type PlaceSuggestion, type Post } from "./travel-api";
 import { CardsLoading, FailureNotice, useViewerId } from "./travel-ui";
 
 const maxBytes = 5 * 1024 * 1024;
@@ -30,6 +30,10 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     });
     const [search, setSearch] = useState("");
     const [debounced, setDebounced] = useState("");
+    const [searchActive, setSearchActive] = useState(false);
+    const [activeSuggestion, setActiveSuggestion] = useState(-1);
+    const searchId = useId();
+    const suggestionsId = searchId + "-suggestions";
     const [title, setTitle] = useState(existing?.title ?? "");
     const [caption, setCaption] = useState(existing?.caption ?? "");
     // Free-form hashtags are extracted from content by the backend. Only the
@@ -119,19 +123,55 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
         queryFn: ({ signal }) => travelApi.destination(localId, signal),
         enabled: Boolean(localId && !selection?.label),
     });
-    const settledSearch = chooser.length >= 2 && chooser === debounced;
+    const settledSearch = searchActive && chooser.length >= 2 && chooser === debounced && !savedPost;
     const places = useQuery({
         queryKey: ["account", viewerId, "place-search", settledSearch ? debounced : ""],
         queryFn: ({ signal }) => travelApi.places(debounced, signal),
-        enabled: settledSearch && !savedPost,
+        enabled: settledSearch,
         retry: false,
     });
+    const suggestions = settledSearch ? places.data?.items : undefined;
+    const suggestionsOpen = Boolean(suggestions?.length);
+    const activeSuggestionId = suggestions?.[activeSuggestion] ? suggestionsId + "-" + activeSuggestion : undefined;
+    useEffect(() => {
+        if (activeSuggestionId) document.getElementById(activeSuggestionId)?.scrollIntoView({ block: "nearest" });
+    }, [activeSuggestionId]);
     const originalPhoto = useQuery({
         queryKey: ["account", viewerId, "post-image", existing?.id],
         queryFn: ({ signal }) => travelApi.imageUrl(existing!.id, signal),
         enabled: Boolean(existing?.image && !photo),
         staleTime: 60_000,
     });
+
+    function closePlaceSearch() {
+        setSearchActive(false);
+        setActiveSuggestion(-1);
+    }
+
+    function choosePlace(place: PlaceSuggestion) {
+        setSelection({ kind: "external", id: place.placeId, label: place.name, attribution: place.attribution });
+        setSearch("");
+        closePlaceSearch();
+    }
+
+    function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Escape" && searchActive && chooser.length >= 2) {
+            event.preventDefault();
+            closePlaceSearch();
+        } else if (suggestions?.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
+            if (event.key === "ArrowDown") {
+                setActiveSuggestion(Math.min(activeSuggestion + 1, suggestions.length - 1));
+            } else {
+                setActiveSuggestion(activeSuggestion < 0 ? suggestions.length - 1 : Math.max(activeSuggestion - 1, 0));
+            }
+        } else if (event.key === "Enter") {
+            event.preventDefault();
+            const place = suggestions?.[activeSuggestion];
+            if (place) choosePlace(place);
+        }
+    }
 
     function showPost(post: Post) {
         client.setQueryData(postKey(viewerId, "detail", post.id), post);
@@ -221,7 +261,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
             <p className="field-hint">Text drafts recover after refresh in this tab. Photos must be selected again.</p>
             {draftNotice && <p role="status">{draftNotice}</p>}
             <form onSubmit={submit}>
-                <fieldset className="grid min-w-0 gap-4" disabled={Boolean(savedPost) || mutation.isPending}>
+                <fieldset className="composer-fields" disabled={Boolean(savedPost) || mutation.isPending}>
                     <label className="field">Title
                         <input value={title} onChange={event => setTitle(event.target.value)} required maxLength={120} />
                     </label>
@@ -230,9 +270,33 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                         <small>Use #hashtags in your story to add searchable tags.</small>
                     </label>
                     <div className="form-grid">
-                        <label className="field">Find a destination
-                            <input type="search" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search for a new place" />
-                        </label>
+                        <div className="field composer-place-search" onBlur={event => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) closePlaceSearch();
+                        }}>
+                            <label htmlFor={searchId}>Find a destination</label>
+                            <input id={searchId} type="search" role="combobox" autoComplete="off" aria-autocomplete="list"
+                                aria-expanded={suggestionsOpen} aria-controls={suggestionsOpen ? suggestionsId : undefined}
+                                aria-activedescendant={activeSuggestionId} maxLength={120} value={search}
+                                onFocus={() => setSearchActive(true)} onKeyDown={handleSearchKey}
+                                onChange={event => {
+                                    setSearch(event.target.value);
+                                    setSearchActive(true);
+                                    setActiveSuggestion(-1);
+                                }} placeholder="Search for a new place" />
+                            {settledSearch && <div className="composer-place-popup">
+                                {places.isPending && <p className="composer-place-message" role="status">Searching places…</p>}
+                                {places.isError && <FailureNotice retry={() => void places.refetch()}>Could not search for new places. A saved destination is still optional.</FailureNotice>}
+                                {places.isSuccess && !suggestionsOpen && <p className="composer-place-message" role="status">No matching places.</p>}
+                                {suggestionsOpen && <ul id={suggestionsId} role="listbox" aria-label="Place suggestions">
+                                    {suggestions?.map((place, index) => <li key={place.placeId} id={suggestionsId + "-" + index}
+                                        role="option" aria-selected={index === activeSuggestion}
+                                        onMouseDown={event => event.preventDefault()} onClick={() => choosePlace(place)}>
+                                        <span>{place.name}{place.subtitle ? " · " + place.subtitle : ""}</span>
+                                        {place.attribution && <small>{place.attribution}</small>}
+                                    </li>)}
+                                </ul>}
+                            </div>}
+                        </div>
                         <label className="field">Saved destination
                             <select value={localId} onChange={event => {
                                 const place = localPlaces.data?.items.find(item => item.id === event.target.value);
@@ -244,23 +308,11 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                             </select>
                         </label>
                     </div>
-                    {settledSearch && places.isPending && <p role="status">Searching places…</p>}
-                    {settledSearch && places.isError && <FailureNotice retry={() => void places.refetch()}>Could not search for new places. A saved destination is still optional.</FailureNotice>}
-                    {settledSearch && places.isSuccess && !places.data.items.length && <p>No matching places.</p>}
-                    {settledSearch && Boolean(places.data?.items.length) && <ul aria-label="Place suggestions">
-                        {places.data?.items.map(place => <li key={place.placeId}>
-                            <button type="button" className="button button-secondary" aria-pressed={selection?.kind === "external" && selection.id === place.placeId}
-                                onClick={() => setSelection({ kind: "external", id: place.placeId, label: place.name, attribution: place.attribution })}>
-                                {place.name}{place.subtitle ? " · " + place.subtitle : ""}
-                            </button>
-                            {place.attribution && <small> {place.attribution}</small>}
-                        </li>)}
-                    </ul>}
                     {selection && <div className="inline-actions">
                         <span>{selectedLabel ?? (selectedLocal.isError ? "Saved destination unavailable" : "Loading selected destination…")}{attribution && <small> · {attribution}</small>}</span>
                         <button type="button" className="button button-secondary" onClick={() => setSelection(null)}>Clear destination</button>
                     </div>}
-                    <fieldset className="field">
+                    <fieldset className="field composer-categories">
                         <legend>Categories</legend>
                         <div className="chips">
                             {tagOptions.map(tag => <label key={tag} className="chip">

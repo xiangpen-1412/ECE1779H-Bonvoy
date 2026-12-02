@@ -34,7 +34,7 @@ export function FeaturedDestinations() {
     const cards = personalized ? ranked.slice(0, 3) : fallback.length ? fallback : list.slice(0, 3);
 
     if (!viewerId) return null;
-    return <>
+    return <section className="shell page-section" aria-labelledby="destination-title">
         <div className="section-heading">
             <div><h2 className="section-title" id="destination-title">{personalized ? "Recommended for you" : "Places to linger"}</h2></div>
             <Link href={personalized ? "/recommendations" : "/explore"} className="text-link">{personalized ? "See all recommendations" : "All destinations"}</Link>
@@ -44,7 +44,7 @@ export function FeaturedDestinations() {
         {result.isSuccess && (cards.length ?
             <div className="destination-grid featured-grid">{cards.map(place => <DestinationCard key={place.id} destination={place} taste={matches.get(place.id)} />)}</div> :
             <div className="empty-panel"><p>There are no destinations in the guide yet.</p></div>)}
-    </>;
+    </section>;
 }
 
 const tags = ["city", "coast", "culture", "food", "hiking", "mountains", "nature"];
@@ -68,7 +68,7 @@ function DestinationFilters({ q, tag }: { q: string; tag: string }) {
     }
 
     return <>
-        <form className="filters" role="search" onSubmit={search}>
+        <form className="filters" role="search" aria-label="Find destinations" onSubmit={search}>
             <label className="field">Search destinations
                 <input type="search" name="q" maxLength={100} defaultValue={q} placeholder="Try Banff or Japan" />
             </label>

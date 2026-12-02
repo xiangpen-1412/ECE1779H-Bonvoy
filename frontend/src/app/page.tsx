@@ -18,9 +18,7 @@ export default function HomePage() {
                     </form>
                 </div>
             </section>
-            <section className="shell page-section">
-                <FeaturedDestinations />
-            </section>
+            <FeaturedDestinations />
             <section className="journal-section" aria-labelledby="journal-title">
                 <div className="shell page-section">
                     <div className="section-heading"><h2 className="section-title" id="journal-title">The latest dispatches</h2></div>
