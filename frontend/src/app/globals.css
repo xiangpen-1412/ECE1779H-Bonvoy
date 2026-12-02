@@ -131,6 +131,7 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .hero-online-credit div a + a { border-top: 1px solid #fff3; }
 .hero-rotation { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-left: 1px solid #fff5; background: transparent; }
 .hero-rotation:hover { background: #fff2; }
+.hero-rotation[aria-disabled="true"] { color: #fffb; cursor: wait; }
 
 .destination-grid { display: grid; gap: 1.35rem; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .destination-card { display: grid; gap: .7rem; min-width: 0; }
@@ -151,6 +152,8 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .destination-card:hover h3, .post-card h3 a:hover { text-decoration: underline; text-underline-offset: .15em; }
 .place-name, .composer-selected-place { min-width: 0; overflow-wrap: anywhere; }
 .place-locality { color: var(--muted); font: 500 .82rem/1.35 var(--sans); letter-spacing: normal; }
+.destination-photo-credit { display: block; margin-top: .25rem; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+.destination-photo-credit a { text-decoration: underline; text-underline-offset: .15em; }
 
 .journal-section { background: var(--paper); border-block: 1px solid var(--line); }
 .journal-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.3rem; }
@@ -294,7 +297,7 @@ dialog::backdrop { background: #0006; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-    .hero-rotation { display: none; }
+    .hero-auto-rotation { display: none; }
 }
 
 .mailbox { display: grid; grid-template-columns: minmax(235px, 30%) minmax(0, 1fr); min-height: 530px; background: var(--paper-light); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; }

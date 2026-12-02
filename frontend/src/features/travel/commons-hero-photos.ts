@@ -5,7 +5,7 @@ const categories = ["landscapes", "mountains", "coasts", "forests", "bodies of w
 const indexLifetime = 5 * 60_000;
 const refreshInterval = 60_000;
 const photoLifetime = 5 * 60_000;
-const poolLimit = 24;
+const poolLimit = 48;
 const batchSize = 6;
 const unsuitableTitle = /\b(?:portrait|selfie|logo|watermark|crowd|advertisement|derelict|demolition|interior)\b/i;
 const indices = new Map<string, { ids: number[]; expiresAt: number }>();
@@ -138,36 +138,42 @@ function validatePhoto(page: NonNullable<NonNullable<CommonsQuery["query"]>["pag
 async function refreshPhotos() {
     try {
         const signal = AbortSignal.timeout(7_000);
-        const category = categories[randomInt(categories.length)];
-        const ids = await categoryIds(category, signal);
         const known = new Set(photos.map(({ photo }) => photo.id));
-        const unseen = ids.filter(id => !known.has("commons-" + id));
-        const selected = sample(unseen.length >= 24 ? unseen : ids, 24);
-        if (!selected.length) throw new Error("Commons category is empty");
-        const result = await queryCommons({
-            pageids: selected.join("|"), prop: "imageinfo", iiurlwidth: "1280",
-            iiprop: "url|size|mime|mediatype|extmetadata",
-            iiextmetadatafilter: "Artist|Attribution|LicenseUrl|Restrictions",
-        }, signal);
-        const usable = (result.query?.pages ?? []).map(validatePhoto).filter(photo => photo !== null);
-        if (!usable.length) throw new Error("Commons returned no reusable photos");
-        const fresh = new Set(usable.map(photo => photo.id));
-        const expiresAt = Date.now() + photoLifetime;
-        photos = [...usable.map(photo => ({ photo, expiresAt })), ...photos.filter(entry => !fresh.has(entry.photo.id))]
-            .slice(0, poolLimit);
-        nextRefresh = Math.max(nextRefresh, Date.now() + refreshInterval);
-        backoff = refreshInterval;
+        for (const category of sample(categories, 2)) {
+            const ids = await categoryIds(category, signal);
+            const unseen = ids.filter(id => !known.has("commons-" + id));
+            const selected = sample(unseen.length >= 24 ? unseen : ids, 32);
+            if (!selected.length) continue;
+
+            const result = await queryCommons({
+                pageids: selected.join("|"), prop: "imageinfo", iiurlwidth: "1280",
+                iiprop: "url|size|mime|mediatype|extmetadata",
+                iiextmetadatafilter: "Artist|Attribution|LicenseUrl|Restrictions",
+            }, signal);
+            const usable = (result.query?.pages ?? []).map(validatePhoto).filter(photo => photo !== null);
+            if (!usable.length) continue;
+
+            const fresh = new Set(usable.map(photo => photo.id));
+            const expiresAt = Date.now() + photoLifetime;
+            photos = [...usable.map(photo => ({ photo, expiresAt })), ...photos.filter(entry => !fresh.has(entry.photo.id))]
+                .slice(0, poolLimit);
+            nextRefresh = Math.max(nextRefresh, Date.now() + refreshInterval);
+            backoff = refreshInterval;
+            return;
+        }
+        throw new Error("Commons returned no reusable photos");
     } catch {
         nextRefresh = Math.max(nextRefresh, Date.now() + backoff);
         backoff = Math.min(backoff * 2, 10 * 60_000);
     }
 }
 
-export async function commonsHeroBatch() {
+export async function commonsHeroBatch(recent: ReadonlySet<string>) {
     if (Date.now() >= nextRefresh) {
         inFlight ??= refreshPhotos().finally(() => { inFlight = null; });
         await inFlight;
     }
     photos = photos.filter(entry => entry.expiresAt > Date.now());
-    return sample(photos.map(entry => entry.photo), batchSize);
+    const available = photos.filter(({ photo }) => !recent.has(photo.id));
+    return sample((available.length ? available : photos).map(entry => entry.photo), batchSize);
 }

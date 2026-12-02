@@ -395,6 +395,11 @@
     background: var(--paper-light);
 }
 
+.destinationRecLink {
+    display: grid;
+    gap: .68rem;
+}
+
 .destinationRecCopy {
     display: grid;
     gap: .18rem;
@@ -417,7 +422,7 @@
         aspect-ratio: 2.35;
     }
 
-    .destinationRecommendation[data-has-cover="false"] > :global(.destination-picture) {
+    .destinationRecLink[data-has-cover="false"] > :global(.destination-picture) {
         aspect-ratio: 3.6;
     }
 }

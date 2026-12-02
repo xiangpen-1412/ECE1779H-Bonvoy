@@ -11,6 +11,7 @@ import { MatchBadge } from "@/features/taste/match-badge";
 import type { TasteItem } from "@/features/taste/taste-api";
 import { placeLocality } from "./place-locality";
 import { PlaceName } from "./place-name";
+import { DestinationPhotoCredit, useDestinationPhoto } from "./destination-photo";
 import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
 
 export function useViewerId() {
@@ -31,15 +32,18 @@ export function LocalDate({ value }: { value: string }) {
     return <time dateTime={value}>{formatted}</time>;
 }
 
-export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", className = "destination-picture" }: {
+export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", className = "destination-picture", onCommonsError }: {
     src: string | null;
     alt: string;
     sizes?: string;
     className?: string;
+    onCommonsError?: () => void;
 }) {
     return (
         <div className={className}>
-            {src ? <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)} /> : <Mountain size={36} aria-hidden="true" />}
+            {src ? <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)}
+                crossOrigin={onCommonsError ? "anonymous" : undefined} referrerPolicy={onCommonsError ? "no-referrer" : undefined}
+                onError={onCommonsError} /> : <Mountain size={36} aria-hidden="true" />}
         </div>
     );
 }
@@ -63,15 +67,19 @@ export function MoreButton({ busy, action, label = "Load more" }: { busy: boolea
     </div>;
 }
 
-export function DestinationCard({ destination, taste }: { destination: Destination; taste?: TasteItem }) {
-    return <Link className="destination-card" href={"/destinations/" + destination.id}>
-        <Picture src={destination.coverImagePath} alt="" />
+export function DestinationCard({ destination, taste, discoverPhoto = false }: {
+    destination: Destination; taste?: TasteItem; discoverPhoto?: boolean;
+}) {
+    const { online, src, onCommonsError } = useDestinationPhoto(discoverPhoto ? destination.id : undefined, destination.coverImagePath);
+    const link = <Link className="destination-card" href={"/destinations/" + destination.id}>
+        <Picture src={src} alt="" onCommonsError={onCommonsError} />
         <div>
             <p className="eyebrow">{destination.country}</p>
             <h3><PlaceName name={destination.name} locality={placeLocality(destination)} /></h3>
             {taste && <MatchBadge item={taste} showUnrated />}
         </div>
     </Link>;
+    return discoverPhoto ? <article>{link}<DestinationPhotoCredit photo={online} /></article> : link;
 }
 
 export function LikeButton({ post }: { post: Post }) {

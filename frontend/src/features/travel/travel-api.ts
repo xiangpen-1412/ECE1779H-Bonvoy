@@ -1,6 +1,7 @@
 import { request } from "@/lib/request/request";
 import { isApiError } from "@/lib/api/api-erros";
 import type { Query, QueryClient } from "@tanstack/react-query";
+import type { CommonsPhoto } from "./hero-photo";
 
 type ApiPage<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
@@ -54,6 +55,8 @@ export const travelApi = {
     destinations: async ({ q, tag, ...options }: Pagination & { q?: string; tag?: string }, signal?: AbortSignal) =>
         pageModel(await request<ApiPage<ApiDestination>>(withQuery("/api/destinations", { ...pagination(options), q, tag }), { signal }), destinationModel),
     destination: async (id: string, signal?: AbortSignal) => destinationModel(await request<ApiDestination>(destPath(id), { signal })),
+    destinationPhoto: async (id: string, signal?: AbortSignal) =>
+        (await request<{ photo: CommonsPhoto | null }>(destPath(id) + "/photo", { signal })).photo,
     places: (q: string, signal?: AbortSignal) =>
         request<{ items: PlaceSuggestion[] }>(withQuery("/api/places/search", { q }), { signal }),
     posts: async ({ destinationId, authorId, q, tag, ...options }: Pagination & { destinationId?: string; authorId?: string; q?: string; tag?: string }, signal?: AbortSignal) =>

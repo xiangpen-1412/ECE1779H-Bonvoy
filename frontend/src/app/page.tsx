@@ -1,6 +1,3 @@
-import { randomInt } from "node:crypto";
-import { Suspense } from "react";
-import { connection } from "next/server";
 import { Search } from "lucide-react";
 import { FeaturedDestinations } from "@/features/travel/destinations";
 import { HeroBackground } from "@/features/travel/hero-background";
@@ -13,18 +10,11 @@ const photos: LocalHeroPhoto[] = [
     { id: "amalfi-coast", src: "/images/destinations/amalfi-coast.webp", label: "Positano, Italy" },
 ];
 
-async function RandomHeroBackground() {
-    await connection();
-    return <HeroBackground photos={photos} initialIndex={randomInt(photos.length)} />;
-}
-
 export default function HomePage() {
     return (
         <>
             <section className="hero" aria-labelledby="home-title">
-                <Suspense>
-                    <RandomHeroBackground />
-                </Suspense>
+                <HeroBackground photos={photos} />
                 <div className="shell hero-content">
                     <h1 className="editorial-title" id="home-title">Go somewhere<br />worth sharing.</h1>
                     <p>Find your next place on the map. Meet the travelers who have already been there.</p>
