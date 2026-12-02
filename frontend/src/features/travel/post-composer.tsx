@@ -6,13 +6,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus } from "lucide-react";
 import { isApiError } from "@/lib/api/api-erros";
 import { describeFailure, postKey, refreshPosts, travelApi, type PlaceSuggestion, type Post } from "./travel-api";
 import { CardsLoading, FailureNotice, useViewerId } from "./travel-ui";
+import { PostPhotoInput } from "./post-photo-input";
 
-const maxBytes = 5 * 1024 * 1024;
-const formats = ["image/jpeg", "image/png", "image/webp"];
 const tagOptions = ["nature", "city", "history", "culture", "food", "beach", "hiking"];
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 type PostInput = Parameters<typeof travelApi.savePost>[0];
@@ -49,7 +47,6 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     const [fieldError, setFieldError] = useState("");
     const [savedPost, setSavedPost] = useState<Post | null>(null);
     const [imageError, setImageError] = useState<unknown>(null);
-    const fileInput = useRef<HTMLInputElement>(null);
     const active = useRef(false);
     const draftKey = "bonvoy:draft:" + viewerId + ":" + (existing?.id ?? "new");
     const [recovered, setRecovered] = useState<string | null>(null);
@@ -114,10 +111,6 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
         return () => clearTimeout(timer);
     }, [chooser]);
 
-    const localPlaces = useQuery({
-        queryKey: ["account", viewerId, "destinations", "composer"],
-        queryFn: ({ signal }) => travelApi.destinations({ limit: 30 }, signal),
-    });
     const selectedLocal = useQuery({
         queryKey: ["account", viewerId, "destinations", "detail", localId],
         queryFn: ({ signal }) => travelApi.destination(localId, signal),
@@ -235,7 +228,6 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     }
 
     function clearLocalPhoto() {
-        if (fileInput.current) fileInput.current.value = "";
         setPhoto(null);
         setPreview(null);
         setFieldError("");
@@ -244,7 +236,6 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     const photoUrl = photo ? preview : originalPhoto.data?.url;
     const selectedLabel = selection?.label ?? selectedLocal.data?.name;
     const attribution = selection?.attribution ?? selectedLocal.data?.attribution;
-    const customLocal = localId && !localPlaces.data?.items.some(place => place.id === localId);
     const failure = mutation.error;
     const validation = isApiError(failure) ? failure.fieldErrors.map(error => error.message).join(" ") : "";
 
@@ -269,47 +260,35 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                         <textarea value={caption} onChange={event => setCaption(event.target.value)} required maxLength={10000} rows={6} placeholder="What made this place memorable?" />
                         <small>Use #hashtags in your story to add searchable tags.</small>
                     </label>
-                    <div className="form-grid">
-                        <div className="field composer-place-search" onBlur={event => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) closePlaceSearch();
-                        }}>
-                            <label htmlFor={searchId}>Find a destination</label>
-                            <input id={searchId} type="search" role="combobox" autoComplete="off" aria-autocomplete="list"
-                                aria-expanded={suggestionsOpen} aria-controls={suggestionsOpen ? suggestionsId : undefined}
-                                aria-activedescendant={activeSuggestionId} maxLength={120} value={search}
-                                onFocus={() => setSearchActive(true)} onKeyDown={handleSearchKey}
-                                onChange={event => {
-                                    setSearch(event.target.value);
-                                    setSearchActive(true);
-                                    setActiveSuggestion(-1);
-                                }} placeholder="Search for a new place" />
-                            {settledSearch && <div className="composer-place-popup">
-                                {places.isPending && <p className="composer-place-message" role="status">Searching places…</p>}
-                                {places.isError && <FailureNotice retry={() => void places.refetch()}>Could not search for new places. A saved destination is still optional.</FailureNotice>}
-                                {places.isSuccess && !suggestionsOpen && <p className="composer-place-message" role="status">No matching places.</p>}
-                                {suggestionsOpen && <ul id={suggestionsId} role="listbox" aria-label="Place suggestions">
-                                    {suggestions?.map((place, index) => <li key={place.placeId} id={suggestionsId + "-" + index}
-                                        role="option" aria-selected={index === activeSuggestion}
-                                        onMouseDown={event => event.preventDefault()} onClick={() => choosePlace(place)}>
-                                        <span>{place.name}{place.subtitle ? " · " + place.subtitle : ""}</span>
-                                        {place.attribution && <small>{place.attribution}</small>}
-                                    </li>)}
-                                </ul>}
-                            </div>}
-                        </div>
-                        <label className="field">Saved destination
-                            <select value={localId} onChange={event => {
-                                const place = localPlaces.data?.items.find(item => item.id === event.target.value);
-                                setSelection(place ? { kind: "local", id: place.id, label: place.name, attribution: place.attribution } : null);
-                            }}>
-                                <option value="">No saved destination</option>
-                                {customLocal && <option value={localId}>{selectedLabel ?? "Selected destination"}</option>}
-                                {localPlaces.data?.items.map(place => <option key={place.id} value={place.id}>{place.name}{place.country ? ", " + place.country : ""}</option>)}
-                            </select>
-                        </label>
+                    <div className="field composer-place-search" onBlur={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) closePlaceSearch();
+                    }}>
+                        <label htmlFor={searchId}>Find a destination</label>
+                        <input id={searchId} type="search" role="combobox" autoComplete="off" aria-autocomplete="list"
+                            aria-expanded={suggestionsOpen} aria-controls={suggestionsOpen ? suggestionsId : undefined}
+                            aria-activedescendant={activeSuggestionId} maxLength={120} value={search}
+                            onFocus={() => setSearchActive(true)} onKeyDown={handleSearchKey}
+                            onChange={event => {
+                                setSearch(event.target.value);
+                                setSearchActive(true);
+                                setActiveSuggestion(-1);
+                            }} placeholder="Search for a new place" />
+                        {settledSearch && <div className="composer-place-popup">
+                            {places.isPending && <p className="composer-place-message" role="status">Searching places…</p>}
+                            {places.isError && <FailureNotice retry={() => void places.refetch()}>Could not search for destinations.</FailureNotice>}
+                            {places.isSuccess && !suggestionsOpen && <p className="composer-place-message" role="status">No matching places.</p>}
+                            {suggestionsOpen && <ul id={suggestionsId} role="listbox" aria-label="Place suggestions">
+                                {suggestions?.map((place, index) => <li key={place.placeId} id={suggestionsId + "-" + index}
+                                    role="option" aria-selected={index === activeSuggestion}
+                                    onMouseDown={event => event.preventDefault()} onClick={() => choosePlace(place)}>
+                                    <span>{place.name}{place.subtitle ? " · " + place.subtitle : ""}</span>
+                                    {place.attribution && <small>{place.attribution}</small>}
+                                </li>)}
+                            </ul>}
+                        </div>}
                     </div>
                     {selection && <div className="inline-actions">
-                        <span>{selectedLabel ?? (selectedLocal.isError ? "Saved destination unavailable" : "Loading selected destination…")}{attribution && <small> · {attribution}</small>}</span>
+                        <span>{selectedLabel ?? (selectedLocal.isError ? "Selected destination unavailable" : "Loading selected destination…")}{attribution && <small> · {attribution}</small>}</span>
                         <button type="button" className="button button-secondary" onClick={() => setSelection(null)}>Clear destination</button>
                     </div>}
                     <fieldset className="field composer-categories">
@@ -327,22 +306,11 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                         <small>Optional. Choose up to five.</small>
                     </fieldset>
                 </fieldset>
-                <label className="field">
-                    <span className="inline-actions"><ImagePlus size={17} aria-hidden="true" /> {existing?.image ? "Replace photo" : "Photo"}</span>
-                    <input ref={fileInput} type="file" disabled={mutation.isPending} accept={formats.join(",")} onChange={event => {
-                        const file = event.target.files?.[0];
-                        if (!file) return;
-                        if (!formats.includes(file.type) || !file.size || file.size > maxBytes) {
-                            clearLocalPhoto();
-                            setFieldError("Choose a JPEG, PNG or WebP photo up to 5 MiB.");
-                            return;
-                        }
-                        setFieldError("");
-                        setPreview(null);
-                        setPhoto(file);
-                    }} />
-                    <small>Optional. JPEG, PNG or WebP up to 5 MiB.</small>
-                </label>
+                <PostPhotoInput disabled={mutation.isPending} hasPhoto={Boolean(photo || existing?.image)} onPhoto={file => {
+                    setFieldError("");
+                    setPreview(null);
+                    setPhoto(file);
+                }} />
                 {photoUrl && <div className="composer-preview">
                     <Image src={photoUrl} alt="Post photo preview" width={460} height={260} unoptimized />
                     {photo && <div><button className="button button-secondary" type="button" disabled={mutation.isPending} onClick={clearLocalPhoto}>Discard selected photo</button></div>}
