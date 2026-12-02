@@ -7,12 +7,13 @@ import { ResultBodyFactory } from "../../common/response/result-body-factory.js"
 import { httpConfig } from "../../config/http.js";
 import { requireTrustedOrigin } from "../../middleware/require-trusted-origin.js";
 import { requireJsonBody } from "../../middleware/request-basic-guard.js";
-import { getConversation, listConversations, listMessages, sendMessage, startConversation } from "./message.service.js";
+import { findConversationId, getConversation, listConversations, listMessages, sendMessage, startConversation } from "./message.service.js";
 
 export const messageRouter = Router();
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const threadParams = z.strictObject({ id: uuid });
+const recipientParams = z.strictObject({ recipientId: uuid });
 const pageLimit = z.string().regex(/^(?:[1-9]|[1-4][0-9]|50)$/).transform(Number).default(25);
 const inboxCursor = z.string().max(61).transform(value => value.split("/"))
     .pipe(z.tuple([z.iso.datetime({ precision: 3 }), uuid]))
@@ -106,6 +107,13 @@ messageRouter.get("/", async (req, res) => {
 messageRouter.post("/", requireJsonBody, async (req, res) => {
     const { recipientId, ...input } = parse(startInput, req.body);
     sendResult(req, res, await startConversation(viewer(req), recipientId, input), 201);
+});
+
+messageRouter.get("/with/:recipientId", async (req, res) => {
+    const { recipientId } = parse(recipientParams, req.params);
+    const conversationId = await findConversationId(viewer(req), recipientId);
+    res.set("Cache-Control", "private, no-store");
+    sendResult(req, res, { conversationId });
 });
 
 messageRouter.get("/:id", async (req, res) => {

@@ -5,22 +5,52 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessageCircle, Send } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { circleApi, circleKeys } from "@/features/circles/circle-api";
 import { describeFailure, type Page, type Person } from "@/features/travel/travel-api";
 import { FailureNotice, LocalDate, MoreButton, PersonAvatar, useViewerId } from "@/features/travel/travel-ui";
 import { isApiError } from "@/lib/api/api-erros";
 import { request } from "@/lib/request/request";
 import { conversationApi, inboxKey, type Conversation, type Message } from "./conversation-api";
 import { useConversationPoll } from "./conversation-poll";
+import { composeMessagePath, messagesPath, messageThreadPath } from "./message-paths";
 
-const messagesPath = "/messages";
-const threadPath = (id: string) => messagesPath + "/" + encodeURIComponent(id);
 const queryOptions = { staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+const conversationWithKey = (accountId: string, recipientId: string) => [...inboxKey(accountId), "with", recipientId];
 
 function personName(person: Person) {
     return [person.firstName, person.lastName].filter(Boolean).join(" ") || "Traveler";
 }
 
-function Inbox({ accountId }: { accountId: string }) {
+function FriendList({ accountId, recipientId }: { accountId: string; recipientId: string | null }) {
+    const friends = useQuery({
+        queryKey: circleKeys.friends(accountId),
+        queryFn: ({ signal }) => circleApi.friends(signal),
+    });
+    const accepted = friends.data?.accepted;
+
+    return <section className="mail-friends" aria-labelledby="mail-friends-title">
+        <div className="mail-inbox-header"><h2 id="mail-friends-title">Friends</h2></div>
+        {friends.isPending && <p className="mail-placeholder" role="status">Loading friends…</p>}
+        {friends.isError && !accepted && <div className="mail-placeholder">
+            <FailureNotice retry={() => void friends.refetch()}>Could not load your friends.</FailureNotice>
+        </div>}
+        {accepted?.length === 0 && <div className="mail-placeholder">
+            <p>Your accepted friends will appear here.</p>
+            <Link className="text-link" href="/circles">Go to Circles</Link>
+        </div>}
+        {accepted && accepted.length > 0 && <ul>
+            {accepted.map(person => <li key={person.id}>
+                <Link className="conversation-link" href={composeMessagePath(person.id)}
+                    aria-current={recipientId === person.id ? "page" : undefined}>
+                    <PersonAvatar person={person} />
+                    <strong>{personName(person)}</strong>
+                </Link>
+            </li>)}
+        </ul>}
+    </section>;
+}
+
+function Inbox({ accountId, recipientId }: { accountId: string; recipientId: string | null }) {
     const pathname = usePathname();
     const [recent, setRecent] = useState<{ items: Conversation[]; total: number } | null>(null);
     const inbox = useInfiniteQuery({
@@ -60,15 +90,15 @@ function Inbox({ accountId }: { accountId: string }) {
         await inbox.fetchNextPage();
     }
 
-    return <aside className="mail-inbox" aria-label="Conversations">
+    return <aside className="mail-inbox" aria-label="Inbox and friends">
         <div className="mail-inbox-header"><h2>Inbox</h2></div>
         {inbox.isPending && <p className="mail-placeholder" role="status">Loading conversations…</p>}
         {inbox.isError && !inbox.data && <FailureNotice retry={() => void inbox.refetch()}>Could not load conversations.</FailureNotice>}
         {poll.error !== null && <FailureNotice retry={poll.refresh}>Could not check for new conversations.</FailureNotice>}
-        {inbox.isSuccess && conversations.length === 0 && <p className="mail-placeholder">No conversations yet. Start one from a traveler’s profile.</p>}
+        {inbox.isSuccess && conversations.length === 0 && <p className="mail-placeholder">No conversations yet.</p>}
         <ul>
             {conversations.map(conversation => {
-                const href = threadPath(conversation.id);
+                const href = messageThreadPath(conversation.id);
                 return <li key={conversation.id}>
                     <Link className="conversation-link" href={href} aria-current={pathname === href ? "page" : undefined}>
                         <PersonAvatar person={conversation.participant} />
@@ -82,13 +112,14 @@ function Inbox({ accountId }: { accountId: string }) {
         </ul>
         {inbox.isFetchNextPageError && <FailureNotice>Could not load more conversations.</FailureNotice>}
         {(inbox.hasNextPage || needsNewCursor) && <MoreButton busy={inbox.isFetching} action={() => void loadMore()} />}
+        <FriendList accountId={accountId} recipientId={recipientId} />
     </aside>;
 }
 
 export function MessagingFrame({ children }: { children: ReactNode }) {
     const accountId = useViewerId();
     const pathname = usePathname();
-    const recipientId = useSearchParams().get("to");
+    const recipientId = useSearchParams().get("to")?.toLowerCase() ?? null;
 
     if (!accountId) return null;
     const hasThread = pathname !== messagesPath || Boolean(recipientId);
@@ -96,7 +127,7 @@ export function MessagingFrame({ children }: { children: ReactNode }) {
     return <div className="shell page-section">
         <header className="page-heading"><h1 className="editorial-title">Messages</h1></header>
         <div className={"mailbox" + (hasThread ? " has-thread" : "")} key={accountId}>
-            <Inbox accountId={accountId} />
+            <Inbox accountId={accountId} recipientId={recipientId} />
             <section className="mail-content" aria-label="Selected conversation">{children}</section>
         </div>
     </div>;
@@ -151,17 +182,12 @@ function MessageInput({ onSend }: { onSend: (body: string, id: string, signal: A
 }
 
 function FirstMessage({ recipientId, accountId }: { recipientId: string; accountId: string }) {
-    const router = useRouter();
-    const isSelf = recipientId === accountId || recipientId === "me";
+    const client = useQueryClient();
     const recipient = useQuery({
         queryKey: ["account", accountId, "author", recipientId],
         queryFn: ({ signal }) => request<Person>("/api/user/" + encodeURIComponent(recipientId), { signal }),
-        enabled: !isSelf,
     });
 
-    if (isSelf) return <div className="mail-compose mail-placeholder">
-        <p>Choose another traveler to start a conversation.</p><Link className="text-link" href={messagesPath}>Back to inbox</Link>
-    </div>;
     if (recipient.isPending) return <div className="mail-compose mail-placeholder" role="status">Loading traveler…</div>;
     if (recipient.isError) return <div className="mail-compose mail-placeholder">
         <FailureNotice retry={() => void recipient.refetch()}>Could not load this traveler.</FailureNotice>
@@ -176,20 +202,49 @@ function FirstMessage({ recipientId, accountId }: { recipientId: string; account
         <MessageInput onSend={async (body, clientMessageId, signal) => {
             const sent = await conversationApi.start(person.id, { body, clientMessageId }, signal);
             signal.throwIfAborted();
-            router.replace(threadPath(sent.conversationId));
+            client.setQueryData(conversationWithKey(accountId, recipientId), { conversationId: sent.conversationId });
+            void client.invalidateQueries({ queryKey: [...inboxKey(accountId), "inbox"] });
         }} />
     </div>;
+}
+
+function RecipientConversation({ recipientId, accountId }: { recipientId: string; accountId: string }) {
+    const router = useRouter();
+    const isSelf = recipientId === accountId || recipientId === "me";
+    const existing = useQuery({
+        ...queryOptions,
+        queryKey: conversationWithKey(accountId, recipientId),
+        queryFn: ({ signal }) => conversationApi.findWith(recipientId, signal),
+        enabled: !isSelf,
+        staleTime: 0,
+    });
+    const conversationId = existing.data?.conversationId;
+
+    useEffect(() => {
+        if (conversationId) router.replace(messageThreadPath(conversationId));
+    }, [conversationId, router]);
+
+    if (isSelf) return <div className="mail-placeholder">
+        <p>Choose another traveler to start a conversation.</p><Link className="text-link" href={messagesPath}>Back to inbox</Link>
+    </div>;
+    if (existing.isError) return <div className="mail-placeholder">
+        <FailureNotice retry={() => void existing.refetch()}>Could not open this conversation.</FailureNotice>
+        <Link className="text-link" href={messagesPath}>Back to inbox</Link>
+    </div>;
+    if (existing.isPending || (existing.isFetching && !existing.isFetchedAfterMount) || conversationId) {
+        return <p className="mail-placeholder" role="status">Loading conversation…</p>;
+    }
+    return <FirstMessage recipientId={recipientId} accountId={accountId} />;
 }
 
 export function InboxHome() {
     const accountId = useViewerId();
     const recipientId = useSearchParams().get("to")?.toLowerCase();
 
-    if (recipientId && accountId) return <FirstMessage key={recipientId} recipientId={recipientId} accountId={accountId} />;
+    if (recipientId && accountId) return <RecipientConversation key={recipientId} recipientId={recipientId} accountId={accountId} />;
     return <div className="mail-empty">
         <MessageCircle size={31} aria-hidden="true" />
-        <p>Choose a conversation or message someone from their profile.</p>
-        <Link className="text-link" href="/#journal-title">Browse stories</Link>
+        <p>Choose a conversation or select a friend to send a message.</p>
     </div>;
 }
 

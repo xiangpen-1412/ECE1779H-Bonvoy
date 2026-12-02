@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Search, UsersRound } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
 import type { Person } from "@/features/travel/travel-api";
 import { FailureNotice, MoreButton, useViewerId } from "@/features/travel/travel-ui";
 import { circleApi, circleKeys, type FriendState } from "./circle-api";
@@ -10,19 +11,21 @@ import { CirclePersonLink, FriendControls } from "./friend-actions";
 import { TravelGroups } from "./travel-groups";
 import styles from "./circles.module.css";
 
-function FriendRow({ person, state, viewerId, allowRemove = false }: {
+function FriendRow({ person, state, viewerId, allowRemove = false, messagingAvailable = false }: {
     person: Person;
     state: FriendState;
     viewerId: string;
     allowRemove?: boolean;
+    messagingAvailable?: boolean;
 }) {
     return <li className={styles.personRow}>
         <CirclePersonLink person={person} />
-        <FriendControls person={person} state={state} viewerId={viewerId} allowRemove={allowRemove} />
+        <FriendControls person={person} state={state} viewerId={viewerId} allowRemove={allowRemove}
+            messagingAvailable={messagingAvailable} />
     </li>;
 }
 
-function TravelerSearch({ viewerId }: { viewerId: string }) {
+function TravelerSearch({ viewerId, messagingAvailable }: { viewerId: string; messagingAvailable: boolean }) {
     const [input, setInput] = useState("");
     const [query, setQuery] = useState("");
     const travelers = useInfiniteQuery({
@@ -53,7 +56,8 @@ function TravelerSearch({ viewerId }: { viewerId: string }) {
         {travelers.isError && !travelers.data && <FailureNotice retry={() => void travelers.refetch()}>Could not find travelers.</FailureNotice>}
         {travelers.isSuccess && !people.length && <p className={styles.muted}>{query ? "No travelers match that name." : "No travelers are available yet."}</p>}
         {people.length > 0 && <ul className={styles.personList}>{people.map(person =>
-            <FriendRow key={person.id} person={person} state={person.state} viewerId={viewerId} />
+            <FriendRow key={person.id} person={person} state={person.state} viewerId={viewerId}
+                messagingAvailable={messagingAvailable} />
         )}</ul>}
         {travelers.isFetchNextPageError && <FailureNotice>Could not load more travelers.</FailureNotice>}
         {travelers.hasNextPage && <MoreButton busy={travelers.isFetchingNextPage} action={() => void travelers.fetchNextPage()} />}
@@ -61,6 +65,7 @@ function TravelerSearch({ viewerId }: { viewerId: string }) {
 }
 
 function CirclesContent({ viewerId }: { viewerId: string }) {
+    const messagingAvailable = usePrivateMessagingAvailable();
     const friends = useQuery({
         queryKey: circleKeys.friends(viewerId),
         queryFn: ({ signal }) => circleApi.friends(signal),
@@ -90,7 +95,8 @@ function CirclesContent({ viewerId }: { viewerId: string }) {
                 </section>}
                 {friends.data && !accepted.length && <p className={styles.muted}>Your accepted friends will appear here.</p>}
                 {accepted.length > 0 && <ul className={styles.personList}>{accepted.map(person =>
-                    <FriendRow key={person.id} person={person} state="accepted" viewerId={viewerId} allowRemove />
+                    <FriendRow key={person.id} person={person} state="accepted" viewerId={viewerId}
+                        allowRemove messagingAvailable={messagingAvailable} />
                 )}</ul>}
                 {outgoing.length > 0 && <section className={styles.requestSection} aria-labelledby="circle-outgoing-title">
                     <h3 id="circle-outgoing-title">Sent requests</h3>
@@ -100,7 +106,7 @@ function CirclesContent({ viewerId }: { viewerId: string }) {
                 </section>}
             </section>
             <TravelGroups viewerId={viewerId} friends={friends.data?.accepted} />
-            <TravelerSearch viewerId={viewerId} />
+            <TravelerSearch viewerId={viewerId} messagingAvailable={messagingAvailable} />
         </div>
     </div>;
 }

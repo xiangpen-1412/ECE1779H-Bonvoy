@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { UserRoundPlus } from "lucide-react";
+import { MessageCircle, UserRoundPlus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { composeMessagePath } from "@/features/messages/message-paths";
 import { describeFailure, type Person } from "@/features/travel/travel-api";
 import { PersonAvatar } from "@/features/travel/travel-ui";
 import { circleApi, circleKeys, type FriendAction, type FriendState } from "./circle-api";
@@ -20,11 +21,12 @@ export function CirclePersonLink({ person }: { person: Person }) {
     </Link>;
 }
 
-export function FriendControls({ viewerId, person, state, allowRemove = false }: {
+export function FriendControls({ viewerId, person, state, allowRemove = false, messagingAvailable = false }: {
     viewerId: string;
     person: Person;
     state: FriendState;
     allowRemove?: boolean;
+    messagingAvailable?: boolean;
 }) {
     const client = useQueryClient();
     const name = circleName(person);
@@ -59,6 +61,10 @@ export function FriendControls({ viewerId, person, state, allowRemove = false }:
             <button className="button button-secondary" type="button" aria-label={"Cancel friend request to " + name}
                 disabled={change.isPending} onClick={() => change.mutate("dismiss")}>Cancel</button>
         </>}
+        {state === "accepted" && messagingAvailable && <Link className="button button-secondary"
+            href={composeMessagePath(person.id)} aria-label={"Message " + name}>
+            <MessageCircle size={16} aria-hidden="true" /> Message
+        </Link>}
         {state === "accepted" && (allowRemove
             ? <button className="button button-secondary" type="button" aria-label={"Remove friend " + name}
                 disabled={change.isPending} onClick={() => change.mutate("remove")}>Remove friend</button>
