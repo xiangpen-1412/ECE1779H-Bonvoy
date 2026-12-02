@@ -20,67 +20,54 @@ export async function verifyEmail(token: string) {
     const tokenHash = hashOpaqueToken(token);
 
     await prisma.$transaction(async (tx) => {
+        // Resends and all links for the same account must take the same lock first.
+        const [user] = await tx.$queryRaw<Array<{
+            id: string;
+            status: string;
+            emailVerified: boolean;
+        }>>`
+            SELECT u.id, u.status::text, u.email_verified AS "emailVerified"
+            FROM auth_users u
+            JOIN email_verification_tokens t ON t.user_id = u.id
+            WHERE t.token_hash = ${tokenHash}
+            FOR UPDATE OF u
+        `;
+        if (!user || (user.status !== "ACTIVE" && user.status !== "PENDING_VERIFICATION")) {
+            throw invalidToken();
+        }
+
         const record = await tx.emailVerificationToken.findUnique({
             where: {
                 tokenHash,
             },
             select: {
-                id: true,
-                userId: true,
                 expiresAt: true,
                 consumedAt: true,
             },
         });
 
-        if (
-            !record ||
-            record.consumedAt ||
-            record.expiresAt.getTime() <= Date.now()
-        ) {
-            throw invalidToken();
-        }
-
         const now = new Date();
-
-        const claimed = await tx.emailVerificationToken.updateMany({
-            where: {
-                id: record.id,
-                consumedAt: null,
-                expiresAt: {
-                    gt: now,
-                },
-            },
-            data: {
-                consumedAt: now,
-            },
-        });
-
-        if (claimed.count !== 1) {
+        if (!record || record.expiresAt <= now) {
+            throw invalidToken();
+        }
+        if (user.emailVerified && user.status === "ACTIVE") {
+            return;
+        }
+        if (record.consumedAt || user.emailVerified) {
             throw invalidToken();
         }
 
-        const activated = await tx.authUser.updateMany({
-            where: {
-                id: record.userId,
-                emailVerified: false,
-                status: {
-                    in: ["PENDING_VERIFICATION", "ACTIVE"],
-                },
-            },
+        await tx.authUser.update({
+            where: { id: user.id },
             data: {
                 emailVerified: true,
                 status: "ACTIVE",
             },
         });
 
-        if (activated.count !== 1) {
-            throw invalidToken();
-        }
-
-        // Invalidate every outstanding link for this account.
         await tx.emailVerificationToken.updateMany({
             where: {
-                userId: record.userId,
+                userId: user.id,
                 consumedAt: null,
             },
             data: {

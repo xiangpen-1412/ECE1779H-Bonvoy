@@ -22,7 +22,7 @@ export async function sendVerificationEmail(
     }
     
     const verificationUrl = new URL(
-        "/verify-email",
+        "/api/auth/verify-email",
         httpConfig.frontendOrigin,
     );
     
@@ -41,7 +41,7 @@ export async function sendVerificationEmail(
         text: [
             "Welcome to Bonvoy!",
             "",
-            "Please open the following link to verify your email address:",
+            "Open this link to verify your email address. You can then sign in to Bonvoy:",
             "",
             verificationUrl.toString(),
             "",
