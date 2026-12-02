@@ -68,6 +68,8 @@ export const travelApi = {
     destination: async (id: string, signal?: AbortSignal) => destinationModel(await request<ApiDestination>(destPath(id), { signal })),
     destinationPhoto: async (id: string, signal?: AbortSignal) =>
         (await request<{ photo: DestinationImage | null }>(destPath(id) + "/photo", { signal })).photo,
+    destinationPreview: async (id: string, signal?: AbortSignal) =>
+        (await request<{ preview: { postId: string; url: string; expiresAt: string } | null }>(destPath(id) + "/preview", { signal })).preview,
     places: (q: string, signal?: AbortSignal) =>
         request<{ items: PlaceSuggestion[] }>(withQuery("/api/places/search", { q }), { signal }),
     posts: async ({ destinationId, authorId, q, tag, ...options }: Pagination & { destinationId?: string; authorId?: string; q?: string; tag?: string }, signal?: AbortSignal) =>
@@ -98,7 +100,10 @@ export function postKey(userId: string | null, view: "feed" | "detail", key?: st
     return ["account", userId, "posts", view, key ?? "all"];
 }
 function isPostsQuery(query: Query) { return query.queryKey[0] === "account" && query.queryKey[2] === "posts"; }
-export function refreshPosts(client: QueryClient) { return client.invalidateQueries({ predicate: isPostsQuery }); }
+export function refreshPosts(client: QueryClient) {
+    return client.invalidateQueries({ predicate: query => isPostsQuery(query) ||
+        (query.queryKey[0] === "account" && ["destinations", "destination", "destination-preview"].includes(String(query.queryKey[2]))) });
+}
 export function describeFailure(error: unknown, fallback: string) {
     return isApiError(error) && error.kind === "http" ? error.message : fallback;
 }

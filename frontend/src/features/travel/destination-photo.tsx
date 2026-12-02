@@ -3,6 +3,31 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { travelApi, type DestinationImage } from "./travel-api";
+import { useAuth } from "@/component/auth/auth-provider";
+
+export function useDestinationCover(id: string, localCover: string | null, discoverPhoto = true) {
+    const { me, status } = useAuth();
+    const [failed, setFailed] = useState<string | null>(null);
+    const preview = useQuery({
+        queryKey: ["account", me?.user.id ?? null, "destination-preview", id],
+        queryFn: ({ signal }) => travelApi.destinationPreview(id, signal),
+        enabled: status === "authenticated",
+        staleTime: 60_000,
+        refetchInterval: query => query.state.data && !query.state.error
+            ? Math.max(15_000, new Date(query.state.data.expiresAt).getTime() - Date.now() - 30_000) : false,
+        refetchIntervalInBackground: false,
+        retry: false,
+    });
+    const selected = preview.data && !preview.isError && preview.data.url !== failed
+        ? preview.data : null;
+    const fallback = useDestinationPhoto(discoverPhoto && preview.isFetched && !selected ? id : undefined, localCover);
+    return {
+        src: selected?.url ?? fallback.src,
+        commons: selected ? undefined : fallback.commons,
+        online: selected ? null : fallback.online,
+        onError: selected ? () => setFailed(selected.url) : undefined,
+    };
+}
 
 export function useDestinationPhoto(id: string | undefined, localCover: string | null) {
     const [failed, setFailed] = useState<string[]>([]);
