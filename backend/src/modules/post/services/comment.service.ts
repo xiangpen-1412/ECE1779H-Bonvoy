@@ -36,7 +36,7 @@ function toCommentResponse(comment: Prisma.CommentGetPayload<{ select: typeof co
 
 export async function getComments(postId: string, input: PostPageInput) {
     const post = await prisma.post.findUnique({
-        where: { id: postId },
+        where: { id: postId, suspendedAt: null },
         select: {
             comments: {
                 select: commentSelect,

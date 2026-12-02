@@ -56,6 +56,7 @@ export async function listAdminUserPosts(id: string, page: number) {
                 skip: (page - 1) * pageSize, take: pageSize,
                 select: {
                     id: true, title: true, content: true, tags: true, createdAt: true,
+                    suspendedAt: true, suspensionReason: true,
                     destination: { select: { name: true } }, imageKey: true, imageMimeType: true,
                 },
             },
@@ -75,7 +76,7 @@ export async function listAdminUserPosts(id: string, page: number) {
     return { items, page, pageSize, total: user._count.posts };
 }
 
-export async function setAdminUserDisabled(id: string, disabled: boolean) {
+export async function setAdminUserDisabled(id: string, disabled: boolean, actorId: string, reason: string) {
     return prisma.$transaction(async tx => {
         // Serialize changes with login and email verification on this account.
         const [user] = await tx.$queryRaw<{
@@ -95,6 +96,9 @@ export async function setAdminUserDisabled(id: string, disabled: boolean) {
         if (!disabled) status = user.emailVerified ? "ACTIVE" : "PENDING_VERIFICATION";
         if (user.status !== status) {
             await tx.authUser.update({ where: { id }, data: { status }, select: { id: true } });
+            await tx.adminAuditLog.create({ data: {
+                actorId, targetId: id, targetType: "user", action: disabled ? "USER_SUSPENDED" : "USER_RESTORED", reason,
+            } });
         }
         if (disabled) {
             await tx.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });

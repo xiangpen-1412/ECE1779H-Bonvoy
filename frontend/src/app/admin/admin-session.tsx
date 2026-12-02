@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ArrowRight, Code2, Eye, EyeOff, LayoutDashboard, LogOut, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Code2, Eye, EyeOff, LayoutDashboard, LogOut, ShieldCheck, Users, FileText, GitBranch, Database, Cloud, History } from "lucide-react";
 import { Brand } from "@/component/site/site-chrome";
 import { FormError } from "@/component/auth/form-error";
 import { ApiError, isApiError } from "@/lib/api/api-erros";
@@ -96,6 +96,7 @@ export function AdminSession({ children }: { children: ReactNode }) {
     const [status, setStatus] = useState<"checking" | "signedIn" | "signedOut" | "error">("checking");
     const [attempt, setAttempt] = useState(0);
     const [logoutError, setLogoutError] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
     useEffect(() => {
         const controller = new AbortController();
         adminRequest("me", { signal: controller.signal }).then(
@@ -110,31 +111,46 @@ export function AdminSession({ children }: { children: ReactNode }) {
     }, [attempt]);
 
     async function signOut() {
+        if (loggingOut) return;
+        setLoggingOut(true);
         setLogoutError(false);
         try {
             await adminRequest("logout", { method: "POST" });
         } catch (error) {
             if (!isApiError(error) || (error.status !== 401 && error.status !== 403)) {
                 setLogoutError(true);
+                setLoggingOut(false);
                 return;
             }
         }
         setStatus("signedOut");
+        setLoggingOut(false);
     }
     const pathname = usePathname();
-    return <div className="cloud-frame">
-        <header className="cloud-topbar"><div className="cloud-container cloud-nav">
-            <div className="cloud-brand"><Brand /><span>Admin</span></div>
-            {status === "signedIn" && <><nav aria-label="Admin navigation">
-                <Link href="/admin/users" aria-current={pathname === "/admin/users" ? "page" : undefined}>
-                    <Users size={16} aria-hidden="true" />Users</Link>
-                <Link href="/admin/overview" aria-current={pathname === "/admin/overview" ? "page" : undefined}>
-                    <LayoutDashboard size={16} aria-hidden="true" />Cloud overview</Link>
-                <Link href="/admin/requests" aria-current={pathname === "/admin/requests" ? "page" : undefined}>
-                    <Code2 size={17} aria-hidden="true" />API requests</Link>
-            </nav><button type="button" className="cloud-signout" onClick={signOut}>
-                <LogOut size={15} aria-hidden="true" />Sign out</button></>}
-        </div></header>
+    const navigation = [
+        { href: "/admin/dashboard", label: "Overview", icon: LayoutDashboard },
+        { href: "/admin/users", label: "Users", icon: Users },
+        { href: "/admin/posts", label: "Posts", icon: FileText },
+        { href: "/admin/overview", label: "Cloud overview", icon: Cloud },
+        { href: "/admin/actions", label: "GitHub Actions", icon: GitBranch },
+        { href: "/admin/backups", label: "Database backups", icon: Database },
+        { href: "/admin/requests", label: "API requests", icon: Code2 },
+        { href: "/admin/activity", label: "Activity log", icon: History },
+    ];
+    return <div className={"cloud-frame" + (status === "signedIn" ? " cloud-authenticated" : "")}>
+        {status === "signedIn" && <aside className="cloud-sidebar">
+            <div className="cloud-brand"><Brand /><span>ADMIN CONSOLE</span></div>
+            <nav aria-label="Admin navigation">{navigation.map(({ href, label, icon: Icon }) =>
+                <Link key={href} href={href} title={label} aria-label={label} aria-current={pathname === href ? "page" : undefined}>
+                    <Icon size={18} aria-hidden="true" /><span>{label}</span>
+                </Link>)}
+            </nav>
+            <div className="cloud-sidebar-bottom"><span className="cloud-admin-label"><ShieldCheck size={16} aria-hidden="true" />Administrator</span>
+                <button type="button" className="cloud-signout" disabled={loggingOut} onClick={signOut} title="Sign out" aria-label="Sign out">
+                    <LogOut size={17} aria-hidden="true" /><span>{loggingOut ? "Signing out…" : "Sign out"}</span>
+                </button>
+            </div>
+        </aside>}
         <div className="cloud-container cloud-page">
             {logoutError && status === "signedIn" && <p role="alert">Could not sign out. Please try again.</p>}
             {status === "checking" && <p role="status">Checking administrator session…</p>}

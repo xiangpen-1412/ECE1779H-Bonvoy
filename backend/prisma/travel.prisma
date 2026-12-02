@@ -34,6 +34,10 @@ model Post {
     content String   @db.Text
     tags    String[] @default([])
 
+    suspendedAt   DateTime? @map("suspended_at") @db.Timestamptz(3)
+    suspendedBy   String? @map("suspended_by") @db.Uuid
+    suspensionReason String? @map("suspension_reason") @db.VarChar(1000)
+
     imageKey      String? @map("image_key")
     imageMimeType String? @map("image_mime_type")
     imageSize     Int?    @map("image_size")
@@ -48,6 +52,7 @@ model Post {
     bookmarks Bookmark[]
     likes     PostLike[]
 
+    @@index([suspendedAt, createdAt, id])
     @@index([authorId])
     @@index([destinationId])
     @@index([createdAt, id])

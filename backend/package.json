@@ -13,7 +13,8 @@
         "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/server.js",
         "db:migrate": "prisma migrate dev --config ./prisma7.config.ts",
         "db:deploy": "prisma migrate deploy --config ./prisma7.config.ts",
-        "db:generate": "prisma generate --config ./prisma7.config.ts"
+        "db:generate": "prisma generate --config ./prisma7.config.ts",
+        "test:admin": "node --import tsx --test tests/admin.test.ts"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1171.0",

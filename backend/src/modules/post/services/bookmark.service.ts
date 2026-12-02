@@ -29,7 +29,7 @@ export async function removeBookmark(postId: string, userId: string) {
 export async function getBookmarks(userId: string, input: PostPageInput) {
     const [items, total] = await prisma.$transaction([
         prisma.bookmark.findMany({
-            where: { userId },
+            where: { userId, post: { suspendedAt: null } },
             select: {
                 createdAt: true,
                 post: {
@@ -55,7 +55,7 @@ export async function getBookmarks(userId: string, input: PostPageInput) {
             skip: (input.page - 1) * input.pageSize,
             take: input.pageSize,
         }),
-        prisma.bookmark.count({ where: { userId } }),
+        prisma.bookmark.count({ where: { userId, post: { suspendedAt: null } } }),
     ], {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
