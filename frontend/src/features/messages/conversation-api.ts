@@ -1,4 +1,5 @@
-import { request } from "@/lib/request/request";
+import { request, type ApiRequestOptions } from "@/lib/request/request";
+import { requestConfig } from "@/lib/request/request-config";
 import type { Page, Person } from "@/features/travel/travel-api";
 
 export type Message = {
@@ -18,18 +19,43 @@ export type Conversation = {
 type SendMessage = { body: string; clientMessageId: string };
 const base = "/api/conversations";
 const threadPath = (id: string) => base + "/" + encodeURIComponent(id);
+const messagePath = (id: string) => threadPath(id) + "/messages";
 const pagePath = (path: string, cursor: string | null) => cursor ? path + "?cursor=" + encodeURIComponent(cursor) : path;
 
+export function hasSecureMessagingTransport(): boolean {
+    if (typeof window === "undefined" || window.location.protocol !== "https:"
+        || !window.isSecureContext || !requestConfig.baseUrl) return false;
+
+    try {
+        const url = new URL(requestConfig.baseUrl, window.location.origin);
+        return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
+async function conversationRequest<T>(path: string, options: ApiRequestOptions) {
+    if (!hasSecureMessagingTransport()) {
+        throw new Error("Private messaging requires a secure connection.");
+    }
+
+    return request<T>(path, { ...options, cache: "no-store", redirect: "error" });
+}
+
 export const conversationApi = {
+    availability: (signal: AbortSignal) =>
+        conversationRequest<{ enabled: boolean }>(base + "/availability", { signal }),
     list: (cursor: string | null, signal: AbortSignal) =>
-        request<Page<Conversation>>(pagePath(base, cursor), { signal }),
-    find: (id: string, signal: AbortSignal) => request<Conversation>(threadPath(id), { signal }),
+        conversationRequest<Page<Conversation>>(pagePath(base, cursor), { signal }),
+    find: (id: string, signal: AbortSignal) => conversationRequest<Conversation>(threadPath(id), { signal }),
     messages: (id: string, cursor: string | null, signal: AbortSignal) =>
-        request<Page<Message>>(pagePath(threadPath(id) + "/messages", cursor), { signal }),
-    start: (recipientId: string, input: SendMessage) =>
-        request<{ conversationId: string; message: Message }>(base, { method: "POST", body: { recipientId, ...input } }),
-    send: (id: string, input: SendMessage) =>
-        request<Message>(threadPath(id) + "/messages", { method: "POST", body: input }),
+        conversationRequest<Page<Message>>(pagePath(messagePath(id), cursor), { signal }),
+    messagesAfter: (id: string, after: string, signal: AbortSignal) =>
+        conversationRequest<Page<Message>>(messagePath(id) + "?" + new URLSearchParams({ after }), { signal }),
+    start: (recipientId: string, input: SendMessage, signal: AbortSignal) =>
+        conversationRequest<{ conversationId: string; message: Message }>(base, { method: "POST", body: { recipientId, ...input }, signal }),
+    send: (id: string, input: SendMessage, signal: AbortSignal) =>
+        conversationRequest<Message>(messagePath(id), { method: "POST", body: input, signal }),
 };
 
 export const inboxKey = (accountId: string) => ["account", accountId, "conversations"];

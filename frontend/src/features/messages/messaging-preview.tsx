@@ -39,7 +39,7 @@ export function MessagingPreview() {
         </header>
         <div className="preview-notice" role="note">
             <strong>Messaging preview · sample conversations</strong>
-            <p>Try the interface with fictional travelers. Messages stay in this page until you reload and are never delivered. Live messaging is awaiting the backend integration.</p>
+            <p>Try the interface with fictional travelers. Messages stay in this page until you reload and are never delivered. Live messaging is currently unavailable.</p>
         </div>
         <div className={"mailbox" + (person ? " has-thread" : "")}>
             <aside className="mail-inbox" aria-label="Sample conversations">

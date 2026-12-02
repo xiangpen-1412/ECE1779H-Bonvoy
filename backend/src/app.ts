@@ -16,6 +16,7 @@ import { circleRouter } from "./modules/circle/circle.route.js";
 import {userRouter} from "./modules/user/user.route.js";
 import { destinationRouter } from "./modules/destination/destination.route.js";
 import { commentRouter } from "./modules/post/comment.route.js";
+import { messageRouter } from "./modules/message/message.route.js";
 import { placeRouter } from "./modules/place/place.route.js";
 import { postRouter } from "./modules/post/post.route.js";
 import { comparisonRouter } from "./modules/taste/comparison.route.js";
@@ -85,6 +86,7 @@ mountMonitoredRouter(app, "/api/places", placeRouter);
 mountMonitoredRouter(app, "/api/posts", postRouter);
 mountMonitoredRouter(app, "/api/comments", commentRouter);
 mountMonitoredRouter(app, "/api/circles", circleRouter);
+mountMonitoredRouter(app, "/api/conversations", messageRouter);
 mountMonitoredRouter(app, "/api/taste/comparisons", comparisonRouter);
 mountMonitoredRouter(app, "/api/taste", tasteRouter);
 

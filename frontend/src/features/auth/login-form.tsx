@@ -9,6 +9,7 @@ import { FormError } from "@/component/auth/form-error";
 import { isApiError } from "@/lib/api/api-erros";
 import { ROUTES } from "@/lib/routes";
 import { authApi } from "./api/auth-api";
+import { useSecurePasswordRecovery } from "./password-recovery-transport";
 import { authHref, safeReturnPath } from "./redirect";
 import { ResendVerificationForm } from "./resend-verification-form";
 
@@ -16,6 +17,7 @@ export function LoginForm() {
     const router = useRouter();
     const returnPath = safeReturnPath(useSearchParams().get("redirect"));
     const { createSession, status } = useAuth();
+    const securePasswordRecovery = useSecurePasswordRecovery();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<unknown>(null);
     const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
@@ -65,6 +67,7 @@ export function LoginForm() {
                             Password
                             <input name="password" type="password" autoComplete="current-password" maxLength={128} required />
                         </label>
+                        {securePasswordRecovery && <Link className="text-link" href={ROUTES.forgotPassword}>Forgot password?</Link>}
                         <label className="field-hint remember-me">
                             <input className="accent-emerald-900" name="rememberMe" type="checkbox" />
                             Keep me signed in

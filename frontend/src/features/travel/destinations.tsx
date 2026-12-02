@@ -13,6 +13,8 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { isApiError } from "@/lib/api/api-erros";
 import { travelApi } from "./travel-api";
+import { DestinationPhotoCredit, useDestinationPhoto } from "./destination-photo";
+import { PlaceName } from "./place-name";
 import { CardsLoading, DestinationCard, FailureNotice, MoreButton, Picture, PostFeed, useViewerId } from "./travel-ui";
 
 const featured = ["banff", "kyoto", "dolomites"];
@@ -42,7 +44,7 @@ export function FeaturedDestinations() {
         {result.isPending && <CardsLoading label="Loading destinations" />}
         {result.isError && <FailureNotice retry={() => void result.refetch()}>Destinations couldn’t be loaded.</FailureNotice>}
         {result.isSuccess && (cards.length ?
-            <div className="destination-grid featured-grid">{cards.map(place => <DestinationCard key={place.id} destination={place} taste={matches.get(place.id)} />)}</div> :
+            <div className="destination-grid featured-grid">{cards.map(place => <DestinationCard key={place.id} destination={place} taste={matches.get(place.id)} discoverPhoto />)}</div> :
             <div className="empty-panel"><p>There are no destinations in the guide yet.</p></div>)}
     </section>;
 }
@@ -141,6 +143,7 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
         enabled: Boolean(viewerId),
         queryFn: ({ signal }) => travelApi.destination(id, signal),
     });
+    const photo = useDestinationPhoto(result.data?.id, result.data?.coverImagePath ?? null);
 
     if (!viewerId && status !== "loading") return <Link className="text-link" href={"/login?redirect=" + encodeURIComponent("/destinations/" + id)}>Sign in to see this destination</Link>;
     if (result.isPending) return <CardsLoading count={1} label="Loading destination" />;
@@ -153,9 +156,10 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
         <header className="page-heading">
             <Link href="/explore" className="text-link">Explore destinations</Link>
             <p className="eyebrow">{destination.country}</p>
-            <h1 className="editorial-title">{destination.name}</h1>
+            <h1 className="editorial-title"><PlaceName place={destination} /></h1>
         </header>
-        <Picture src={destination.coverImagePath} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" />
+        <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" commons={photo.commons} />
+        <DestinationPhotoCredit photo={photo.online} />
         {destination.subtitle && <p className="lede">{destination.subtitle}</p>}
         {destination.attribution && <small>{destination.attribution}</small>}
         <p className="lede detail-caption">{destination.summary}</p>
@@ -167,7 +171,7 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
         </div>
         <section className="detail-section" aria-labelledby="related-title">
             <div className="section-heading">
-                <h2 className="section-title" id="related-title">Stories from {destination.name}</h2>
+                <h2 className="section-title" id="related-title">Stories from <PlaceName place={destination} /></h2>
                 <Link href={"/posts/new?destination=" + encodeURIComponent(destination.id)} className="text-link">Write a post</Link>
             </div>
             <PostFeed destinationId={destination.id} />

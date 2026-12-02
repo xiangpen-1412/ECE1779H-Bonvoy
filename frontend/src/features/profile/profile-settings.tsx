@@ -7,6 +7,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/component/auth/auth-provider";
 import { FormError } from "@/component/auth/form-error";
+import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
 import { tasteKey } from "@/features/taste/taste-api";
 import { shouldRetryQuery } from "@/lib/query/query-retry";
 import { profileApi, profileKey, type Profile } from "./profile-api";
@@ -14,6 +15,7 @@ import "./profile-settings.css";
 
 export function ProfileSettings() {
     const { me, logout } = useAuth();
+    const messagingAvailable = usePrivateMessagingAvailable();
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [signOutError, setSignOutError] = useState<unknown>(null);
     const userId = me?.user.id ?? "";
@@ -42,7 +44,7 @@ export function ProfileSettings() {
             <header className="page-heading">
                 {profile.data && <PersonAvatar person={profile.data} />}
                 <h1 className="editorial-title" id="profile-title">Your profile</h1>
-                <div className="profile-links"><Link className="text-link" href="/saved">Saved stories</Link><Link className="text-link" href="/messages">Messages preview</Link><Link className="text-link" href="/circles">Travel circles</Link><Link className="text-link" href="/recommendations">For you</Link>
+                <div className="profile-links"><Link className="text-link" href="/saved">Saved stories</Link><Link className="text-link" href="/messages">{messagingAvailable ? "Messages" : "Messages preview"}</Link><Link className="text-link" href="/circles">Travel circles</Link><Link className="text-link" href="/recommendations">For you</Link>
                 {userId && <Link className="text-link" href={"/authors/" + userId}>View public profile</Link>}</div>
             </header>
             <div className="profile-settings-grid">

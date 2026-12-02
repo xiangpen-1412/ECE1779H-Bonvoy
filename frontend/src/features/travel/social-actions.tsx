@@ -5,14 +5,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FriendProfileAction } from "@/features/circles/friend-actions";
+import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
 import { isApiError } from "@/lib/api/api-erros";
 import { tasteKey } from "@/features/taste/taste-api";
 import { request } from "@/lib/request/request";
+import { PlaceName } from "./place-name";
 import { describeFailure } from "./travel-api";
 import { FailureNotice, LocalDate, MoreButton, PersonAvatar, PostFeed, useViewerId } from "./travel-ui";
 
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
-type PlaceSummary = { id: string; name: string; country: string | null; attribution: string | null };
+type PlaceSummary = { id: string; name: string; country: string | null; subtitle: string | null; attribution: string | null };
 type Saved = { createdAt: string; post: { id: string; title: string; destination: PlaceSummary | null } };
 type Visit = { destinationId: string; rating: number | null; createdAt: string; destination: PlaceSummary };
 type Person = { id: string; firstName: string | null; lastName: string | null; bio: string | null; isFollowing: boolean };
@@ -95,6 +97,7 @@ function Connections({ id, viewerId, direction }: { id: string; viewerId: string
 
 export function AuthorProfile({ id }: { id: string }) {
     const viewerId = useViewerId();
+    const messagingAvailable = usePrivateMessagingAvailable(Boolean(viewerId) && viewerId !== id);
     const client = useQueryClient();
     const [connections, setConnections] = useState<"followers" | "following" | null>(null);
     const key = ["account", viewerId, "author", id];
@@ -132,6 +135,7 @@ export function AuthorProfile({ id }: { id: string }) {
                     disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
                     {author.isFollowing ? "Unfollow" : "Follow"}
                 </button>}
+                {messagingAvailable && author.id !== viewerId && <Link className="button button-secondary" href={"/messages?to=" + encodeURIComponent(author.id)}>Message</Link>}
                 {author.id !== viewerId && <FriendProfileAction viewerId={viewerId} person={author} />}
             </div>
             {follow.isError && <p className="field-error" role="alert">{describeFailure(follow.error, "Could not update follow.")}</p>}
@@ -178,7 +182,7 @@ function SavedStoryRow({ item }: { item: Saved }) {
     });
     return <div className="saved-story-row">
         <div><Link className="text-link" href={"/posts/" + item.post.id}>{item.post.title}</Link>
-            <small>{item.post.destination?.name} · Saved <LocalDate value={item.createdAt} /></small></div>
+            <small>{item.post.destination && <><PlaceName place={item.post.destination} /> · </>}Saved <LocalDate value={item.createdAt} /></small></div>
         <button type="button" className="button button-secondary" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove bookmark</button>
         {remove.isError && <p role="alert" className="field-error">{describeFailure(remove.error, "Could not remove bookmark.")}</p>}
     </div>;
@@ -198,7 +202,7 @@ export function MyActivity() {
     return <>
         <SavedStories />
         <ActivityList<Visit> kind="visits" heading="Visited places" itemKey={item => item.destinationId}
-            row={item => <><Link className="text-link" href={"/destinations/" + item.destinationId}>{item.destination.name}</Link>
+            row={item => <><Link className="text-link" href={"/destinations/" + item.destinationId}><PlaceName place={item.destination} /></Link>
                 {item.rating !== null && <span> · {item.rating}/5</span>}</>} />
     </>;
 }

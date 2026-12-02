@@ -27,6 +27,12 @@ const emailMessageSchema = z.strictObject({
 
 export type EmailMessage = z.infer<typeof emailMessageSchema>;
 
+class GmailHttpError extends Error {
+    constructor(readonly status: number) {
+        super("Gmail provider request failed.");
+    }
+}
+
 async function getGmailAccessToken(): Promise<string> {
     const response = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -39,7 +45,7 @@ async function getGmailAccessToken(): Promise<string> {
         signal: AbortSignal.timeout(10_000),
     });
 
-    if (!response.ok) throw new Error(`Google OAuth returned HTTP ${response.status}`);
+    if (!response.ok) throw new GmailHttpError(response.status);
     const token = z.object({ access_token: z.string().min(1) }).parse(await response.json());
     return token.access_token;
 }
@@ -48,7 +54,8 @@ export async function sendEmail(
     input: EmailMessage,
 ): Promise<{ messageId: string }> {
     const message = emailMessageSchema.parse(input);
-    
+    let stage = "compose";
+
     try {
         const email = await composer.sendMail({
             from: {
@@ -61,7 +68,9 @@ export async function sendEmail(
             text: message.text,
         });
         
+        stage = "oauth";
         const accessToken = await getGmailAccessToken();
+        stage = "send";
         const sender = encodeURIComponent(mailConfig.user);
         const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${sender}/messages/send`, {
             method: "POST",
@@ -73,11 +82,14 @@ export async function sendEmail(
             signal: AbortSignal.timeout(20_000),
         });
 
-        if (!response.ok) throw new Error(`Gmail send returned HTTP ${response.status}`);
+        if (!response.ok) throw new GmailHttpError(response.status);
         const result = z.object({ id: z.string().min(1) }).parse(await response.json());
         return { messageId: result.id };
     } catch (error) {
-        console.error("Gmail delivery failed", error instanceof Error ? error.message : "Unknown error");
+        console.error("Gmail delivery failed", {
+            stage,
+            status: error instanceof GmailHttpError ? error.status : undefined,
+        });
         throw new AppError({
             statusCode: 503,
             code: "MAIL_DELIVERY_FAILED",

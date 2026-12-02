@@ -1,7 +1,13 @@
 import { ROUTES } from "@/lib/routes";
 
 const validationOrigin = "https://roamcircle.invalid";
-const authPaths = new Set<string>([ROUTES.login, ROUTES.register, ROUTES.verifyEmail]);
+const authPaths = new Set<string>([
+    ROUTES.login,
+    ROUTES.register,
+    ROUTES.verifyEmail,
+    ROUTES.forgotPassword,
+    ROUTES.resetPassword,
+]);
 
 export function safeReturnPath(value: string | null): string {
     if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) {

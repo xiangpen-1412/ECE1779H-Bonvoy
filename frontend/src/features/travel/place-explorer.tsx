@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { travelApi, describeFailure } from "./travel-api";
 import { FailureNotice, useViewerId } from "./travel-ui";
-import { placeLocality } from "./place-locality";
 import { PlaceName } from "./place-name";
 
 export function PlaceExplorer({ query, interestFiltered }: {
@@ -51,7 +50,7 @@ export function PlaceExplorer({ query, interestFiltered }: {
             </label>
             <ul className="comment-list" aria-label="Map suggestions">
                 {suggestions.map(place => <li className="comment-line place-result" key={place.placeId}>
-                    <div className="comment-copy"><strong><PlaceName name={place.name} locality={placeLocality(place)} /></strong><small>{place.attribution}</small></div>
+                    <div className="comment-copy"><strong><PlaceName place={place} /></strong><small>{place.attribution}</small></div>
                     <button className="button button-secondary" type="button" disabled={visit.isPending} onClick={() => visit.mutate(place.placeId)}>
                         {visit.isPending && visit.variables === place.placeId ? "Recording…" : "Mark visited"}
                     </button>

@@ -3,6 +3,24 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
 
 import type { DestinationListInput } from "../schemas/destination.schemas.js";
+import { createDestinationPhotoLookup } from "./destination-photo-provider.js";
+
+const lookupDestinationPhoto = createDestinationPhotoLookup();
+
+export async function getDestinationPhoto(destinationId: string) {
+    const destination = await prisma.destination.findUnique({
+        where: { id: destinationId },
+        select: { provider: true, canonicalPlaceId: true, tags: true },
+    });
+    if (!destination) {
+        throw new AppError({
+            statusCode: 404,
+            code: "DESTINATION_NOT_FOUND",
+            message: "Destination not found.",
+        });
+    }
+    return { photo: await lookupDestinationPhoto(destination) };
+}
 
 export async function getDestinations(input: DestinationListInput) {
     const where: Prisma.DestinationWhereInput = {};

@@ -61,11 +61,17 @@ export const verifyEmailSchema = z.strictObject({
         .regex(/^[A-Za-z0-9_-]{43}$/, "Invalid verification token."),
 });
 
-export const resendVerificationSchema = z.strictObject({
+const authEmailSchema = z.strictObject({
     email: loginSchema.shape.email,
 });
 
+const resetPasswordSchema = z.strictObject({
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid password reset token."),
+    password: registerSchema.shape.password,
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 export function parseRegisterInput(input: unknown) {
     return parseAuthInput(registerSchema, input);
@@ -75,8 +81,12 @@ export function parseVerifyEmailInput(input: unknown) {
     return parseAuthInput(verifyEmailSchema, input);
 }
 
-export function parseResendVerificationInput(input: unknown) {
-    return parseAuthInput(resendVerificationSchema, input);
+export function parseAuthEmailInput(input: unknown) {
+    return parseAuthInput(authEmailSchema, input);
+}
+
+export function parseResetPasswordInput(input: unknown) {
+    return parseAuthInput(resetPasswordSchema, input);
 }
 
 function parseAuthInput<T extends z.ZodType>(

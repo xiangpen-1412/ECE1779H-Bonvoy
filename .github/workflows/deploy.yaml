@@ -88,11 +88,21 @@ jobs:
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
         run: |
+          set -euo pipefail
           export KUBECONFIG="$RUNNER_TEMP/bonvoy.kubeconfig"
           umask 077
           printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
 
+          # Transport and account switches are managed on the Deployment.
           kubectl -n bonvoy set image deployment/backend backend="$BACKEND_IMAGE"
+
+          if kubectl -n bonvoy get deployment/backend -o json | jq -e '
+            any(.spec.template.spec.containers[];
+              .name == "backend" and .command == ["sh", "-c", "npm run db:deploy && exec npm start"])' >/dev/null; then
+            echo "Backend deployment runs Prisma migrations before application startup."
+          else
+            echo "Backend deployment has no verified startup migration command."
+          fi
           kubectl -n bonvoy rollout status deployment/backend --timeout=5m
 
           kubectl -n bonvoy set image deployment/frontend frontend="$FRONTEND_IMAGE"

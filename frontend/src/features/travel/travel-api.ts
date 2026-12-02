@@ -1,6 +1,7 @@
 import { request } from "@/lib/request/request";
 import { isApiError } from "@/lib/api/api-erros";
 import type { Query, QueryClient } from "@tanstack/react-query";
+import type { CommonsPhoto } from "./hero-photo";
 
 type ApiPage<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
@@ -8,7 +9,10 @@ export type Person = { id: string; firstName: string | null; lastName: string | 
 type PlaceRef = { id: string; slug: string; name: string; country: string | null; subtitle: string | null; attribution: string | null };
 type ApiDestination = PlaceRef & { summary: string | null; tags: string[]; averageRating?: number | null; ratingCount?: number };
 export type Destination = ApiDestination & { coverImagePath: string | null };
-export type PlaceSuggestion = { placeId: string; name: string; subtitle: string | null; attribution: string };
+export type PlaceSuggestion = {
+    placeId: string; name: string; subtitle: string | null; attribution: string;
+    country?: string | null; city?: string | null; region?: string | null;
+};
 type ImageMetadata = { mimeType: string; size: number };
 type ApiPost = { id: string; title: string; author: Person; destination: PlaceRef | null; content?: string; excerpt?: string; tags: string[]; image: ImageMetadata | null; createdAt: string; updatedAt: string; likeCount: number };
 export type Post = Omit<ApiPost, "destination" | "content" | "excerpt"> & { destination: Destination | null; caption: string };
@@ -54,6 +58,8 @@ export const travelApi = {
     destinations: async ({ q, tag, ...options }: Pagination & { q?: string; tag?: string }, signal?: AbortSignal) =>
         pageModel(await request<ApiPage<ApiDestination>>(withQuery("/api/destinations", { ...pagination(options), q, tag }), { signal }), destinationModel),
     destination: async (id: string, signal?: AbortSignal) => destinationModel(await request<ApiDestination>(destPath(id), { signal })),
+    destinationPhoto: async (id: string, signal?: AbortSignal) =>
+        (await request<{ photo: CommonsPhoto | null }>(destPath(id) + "/photo", { signal })).photo,
     places: (q: string, signal?: AbortSignal) =>
         request<{ items: PlaceSuggestion[] }>(withQuery("/api/places/search", { q }), { signal }),
     posts: async ({ destinationId, authorId, q, tag, ...options }: Pagination & { destinationId?: string; authorId?: string; q?: string; tag?: string }, signal?: AbortSignal) =>

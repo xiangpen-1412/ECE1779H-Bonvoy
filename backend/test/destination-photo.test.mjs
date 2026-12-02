@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createDestinationPhotoLookup } from "../src/modules/destination/services/destination-photo-provider.ts";
+
+const springfieldIllinois = { lat: 39.798, lon: -89.644, title: "Springfield" };
+const springfieldMassachusetts = { lat: 42.1015, lon: -72.5898, title: "Springfield" };
+const illinois = { provider: "geoapify", canonicalPlaceId: "springfield-il", tags: ["city"] };
+const massachusetts = { provider: "geoapify", canonicalPlaceId: "springfield-ma", tags: ["city"] };
+
+function commonsPhoto(id, file, coordinates, overrides = {}) {
+    const path = "a/ab/" + file;
+    return {
+        pageid: id,
+        ns: 6,
+        title: "File:" + file,
+        coordinates: [{ lat: coordinates.lat, lon: coordinates.lon, globe: "earth" }],
+        imageinfo: [{
+            width: 2200,
+            height: 1400,
+            mime: "image/jpeg",
+            thumburl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/" + path +
+                "/960px-" + file + "?utm_source=commons.wikimedia.org",
+            url: "https://upload.wikimedia.org/wikipedia/commons/" + path + "?utm_source=commons.wikimedia.org",
+            descriptionurl: "https://commons.wikimedia.org/wiki/File:" + file,
+            extmetadata: {
+                Artist: { value: '<a href="https://example.org">Ada &amp; Bea</a>' },
+                ObjectName: { value: "Springfield town centre" },
+                LicenseShortName: { value: "CC BY-SA 4.0" },
+                LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" },
+                Restrictions: { value: "" },
+            },
+            ...overrides,
+        }],
+    };
+}
+
+test("uses canonical public coordinates to distinguish same-name towns and returns attribution", async () => {
+    const seen = [];
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: async id => ({
+            place_id: id,
+            result_type: "city",
+            ...(id === illinois.canonicalPlaceId ? springfieldIllinois : springfieldMassachusetts),
+        }),
+        fetch: async (url, options) => {
+            assert.equal(url.origin + url.pathname, "https://commons.wikimedia.org/w/api.php");
+            assert.equal(options.redirect, "error");
+            assert.equal(url.searchParams.get("generator"), "search");
+            assert.match(options.headers["User-Agent"], /^Bonvoy\//);
+            assert.doesNotMatch(url.search, /Springfield/i);
+            seen.push(url.searchParams.get("gsrsearch"));
+            const illinoisPhoto = commonsPhoto(11, "Springfield_IL.jpg", springfieldIllinois);
+            const massachusettsPhoto = commonsPhoto(12, "Springfield_MA.jpg", springfieldMassachusetts);
+            const portrait = commonsPhoto(13, "Springfield_US.jpg", springfieldIllinois);
+            portrait.imageinfo[0].extmetadata.Categories = { value: "Portrait photographs|Springfield, Illinois" };
+            return Response.json({ query: { pages: [portrait, illinoisPhoto, massachusettsPhoto] } });
+        },
+    });
+
+    const [first, second] = await Promise.all([lookup(illinois), lookup(massachusetts)]);
+
+    assert.deepEqual(seen.sort(), [
+        'nearcoord:2500m,39.79800,-89.64400 filemime:"image/jpeg" filew:>639 fileh:>359',
+        'nearcoord:2500m,42.10150,-72.58980 filemime:"image/jpeg" filew:>639 fileh:>359',
+    ]);
+    assert.deepEqual(first, {
+        id: "commons-11",
+        src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Springfield_IL.jpg/960px-Springfield_IL.jpg",
+        credit: {
+            author: "Ada & Bea",
+            title: "Springfield town centre",
+            source: "https://commons.wikimedia.org/wiki/File:Springfield_IL.jpg",
+            original: "https://upload.wikimedia.org/wikipedia/commons/a/ab/Springfield_IL.jpg",
+            license: "CC BY-SA 4.0",
+            licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        },
+    });
+    assert.equal(second?.id, "commons-12");
+});
+
+test("keeps catalog rows without public evidence and private provider locations out of Commons", async () => {
+    const verified = [];
+    let requests = 0;
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: async id => {
+            verified.push(id);
+            const town = { place_id: id, lat: 40.1, lon: 15.2, result_type: "town" };
+            if (id === "address") return { ...town, housenumber: "71" };
+            if (id === "private") return { ...town, restrictions: { access: "private" } };
+            if (id === "wrong") return { ...town, place_id: "redirected-id" };
+            if (id === "raw-private") return { ...town, datasource: { raw: { access: "customers" } } };
+            return { ...town, result_type: "street" };
+        },
+        fetch: async () => {
+            requests++;
+            return Response.json({});
+        },
+    });
+
+    assert.equal(await lookup({ provider: null, canonicalPlaceId: null, tags: ["city"] }), null);
+    assert.equal(await lookup({ provider: "geoapify", canonicalPlaceId: "untagged", tags: [] }), null);
+    assert.equal(await lookup({ provider: "geoapify", canonicalPlaceId: "https://example.org", tags: ["city"] }), null);
+    for (const id of ["address", "private", "wrong", "raw-private", "street"]) {
+        assert.equal(await lookup({ provider: "geoapify", canonicalPlaceId: id, tags: ["city"] }), null);
+    }
+    assert.deepEqual(verified, ["address", "private", "wrong", "raw-private", "street"]);
+    assert.equal(requests, 0);
+});
+
+test("rejects mismatched licenses and ineligible URLs for nearby photos", async () => {
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: async id => ({
+            place_id: id,
+            categories: ["populated_place.city"],
+            ...springfieldIllinois,
+        }),
+        fetch: async () => {
+            const thumbnail = commonsPhoto(1, "Redirect.jpg", springfieldIllinois, {
+                thumburl: "https://thumb.wikimedia.org.example.org/wikipedia/commons/thumb/a/ab/Redirect.jpg/960px-Redirect.jpg",
+            });
+            const source = commonsPhoto(2, "Wrong_source.jpg", springfieldIllinois, {
+                descriptionurl: "https://commons.wikimedia.org/wiki/File:Another_file.jpg",
+            });
+            const license = commonsPhoto(3, "Wrong_license.jpg", springfieldIllinois);
+            license.imageinfo[0].extmetadata.LicenseUrl.value = "https://creativecommons.org/licenses/by-nc/4.0/";
+            return Response.json({ query: { pages: [thumbnail, source, license] } });
+        },
+    });
+    assert.equal(await lookup(illinois), null);
+});
+
+test("coalesces concurrent requests, honors provider backoff and caches successful metadata", async () => {
+    let now = 0;
+    let places = 0;
+    let requests = 0;
+    const lookup = createDestinationPhotoLookup({
+        now: () => now,
+        getPlaceRecord: async id => {
+            places++;
+            return { place_id: id, result_type: "city", ...springfieldIllinois };
+        },
+        fetch: async () => {
+            requests++;
+            if (requests === 1) return new Response("", { status: 429, headers: { "Retry-After": "600" } });
+            return Response.json({ query: { pages: [commonsPhoto(11, "Springfield_IL.jpg", springfieldIllinois)] } });
+        },
+    });
+
+    assert.deepEqual(await Promise.all([lookup(illinois), lookup(illinois)]), [null, null]);
+    now = 599_000;
+    assert.equal(await lookup(massachusetts), null);
+    assert.equal(places, 1);
+    assert.equal(requests, 1);
+    now = 600_000;
+    assert.equal((await lookup(illinois))?.id, "commons-11");
+    assert.equal((await lookup(illinois))?.id, "commons-11");
+    assert.equal(places, 2);
+    assert.equal(requests, 2);
+});
+
+test("discovers photos across a full page of cold recommendations", async () => {
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: async id => ({ place_id: id, result_type: "city", ...springfieldIllinois }),
+        fetch: async () => Response.json({ query: { pages: [commonsPhoto(11, "Springfield_IL.jpg", springfieldIllinois)] } }),
+    });
+    const destinations = Array.from({ length: 12 }, (_, index) => ({
+        ...illinois,
+        canonicalPlaceId: "catalog-place-" + index,
+    }));
+    const photos = await Promise.all(destinations.map(lookup));
+    assert.ok(photos.every(photo => photo?.id === "commons-11"));
+});

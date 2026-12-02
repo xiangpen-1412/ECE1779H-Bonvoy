@@ -9,8 +9,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useAuth } from "@/component/auth/auth-provider";
 import { MatchBadge } from "@/features/taste/match-badge";
 import type { TasteItem } from "@/features/taste/taste-api";
-import { placeLocality } from "./place-locality";
 import { PlaceName } from "./place-name";
+import { DestinationPhotoCredit, useDestinationPhoto, type DestinationPhotoCandidate } from "./destination-photo";
 import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
 
 export function useViewerId() {
@@ -31,15 +31,29 @@ export function LocalDate({ value }: { value: string }) {
     return <time dateTime={value}>{formatted}</time>;
 }
 
-export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", className = "destination-picture" }: {
+export function Picture({ src, alt, sizes = "(max-width: 660px) 100vw, 33vw", className = "destination-picture", commons }: {
     src: string | null;
     alt: string;
     sizes?: string;
     className?: string;
+    commons?: DestinationPhotoCandidate;
 }) {
     return (
         <div className={className}>
-            {src ? <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)} /> : <Mountain size={36} aria-hidden="true" />}
+            {!src && !commons?.decoded && <Mountain size={36} aria-hidden="true" />}
+            {src && <Image src={src} alt={alt} fill sizes={sizes} unoptimized={/^https?:/.test(src)} />}
+            {commons && <Image key={commons.src} src={commons.src} alt={alt} fill sizes={sizes} unoptimized
+                className={commons.decoded ? undefined : "destination-picture-pending"}
+                crossOrigin="anonymous" referrerPolicy="no-referrer" aria-hidden={!commons.decoded || undefined}
+                onLoad={event => {
+                    const image = event.currentTarget;
+                    void image.decode().then(() => {
+                        if (!image.isConnected) return;
+                        if (image.naturalWidth > 0) commons.onDecoded();
+                        else commons.onError();
+                    }, () => { if (image.isConnected) commons.onError(); });
+                }}
+                onError={commons.onError} />}
         </div>
     );
 }
@@ -63,15 +77,19 @@ export function MoreButton({ busy, action, label = "Load more" }: { busy: boolea
     </div>;
 }
 
-export function DestinationCard({ destination, taste }: { destination: Destination; taste?: TasteItem }) {
-    return <Link className="destination-card" href={"/destinations/" + destination.id}>
-        <Picture src={destination.coverImagePath} alt="" />
+export function DestinationCard({ destination, taste, discoverPhoto = false }: {
+    destination: Destination; taste?: TasteItem; discoverPhoto?: boolean;
+}) {
+    const { online, src, commons } = useDestinationPhoto(discoverPhoto ? destination.id : undefined, destination.coverImagePath);
+    const link = <Link className="destination-card" href={"/destinations/" + destination.id}>
+        <Picture src={src} alt="" commons={commons} />
         <div>
             <p className="eyebrow">{destination.country}</p>
-            <h3><PlaceName name={destination.name} locality={placeLocality(destination)} /></h3>
+            <h3><PlaceName place={destination} /></h3>
             {taste && <MatchBadge item={taste} showUnrated />}
         </div>
     </Link>;
+    return discoverPhoto ? <article>{link}<DestinationPhotoCredit photo={online} /></article> : link;
 }
 
 export function LikeButton({ post }: { post: Post }) {

@@ -222,7 +222,7 @@
     background: var(--sage);
 }
 
-.comparisonOptions span {
+.comparisonOptions button > span {
     color: var(--muted);
     font-size: .81rem;
 }
@@ -395,6 +395,11 @@
     background: var(--paper-light);
 }
 
+.destinationRecLink {
+    display: grid;
+    gap: .68rem;
+}
+
 .destinationRecCopy {
     display: grid;
     gap: .18rem;
@@ -415,10 +420,6 @@
 
     .recommendationHeroImage {
         aspect-ratio: 2.35;
-    }
-
-    .destinationRecommendation[data-has-cover="false"] > :global(.destination-picture) {
-        aspect-ratio: 3.6;
     }
 }
 

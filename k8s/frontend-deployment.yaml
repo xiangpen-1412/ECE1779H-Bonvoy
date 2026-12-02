@@ -26,7 +26,7 @@ spec:
         - name: ghcr-pull
       containers:
         - name: frontend
-          image: ghcr.io/xiangpen-1412/bonvoy-frontend:v3
+          image: ghcr.io/xiangpen-1412/ece1779h-bonvoy-frontend:93ed20603dafe2ff389c93d835e57d9b285f6cd8
           ports:
             - name: http
               containerPort: 3000

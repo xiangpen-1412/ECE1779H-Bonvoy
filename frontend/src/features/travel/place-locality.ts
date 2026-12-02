@@ -1,8 +1,10 @@
-type PlaceLocation = {
+export type PlaceLocation = {
     name: string;
     subtitle?: string | null;
     country?: string | null;
     attribution?: string | null;
+    city?: string | null;
+    region?: string | null;
 };
 
 const provinces: Record<string, string> = {
@@ -60,33 +62,55 @@ function alreadyInName(name: string, component: string) {
     return Boolean(key) && ` ${placeKey(name)} `.includes(` ${key} `);
 }
 
-/** Geoapify's address line is display text. Accept only a bounded locality
- * shape with a country or Canadian administrative region as its anchor. */
-export function placeLocality(place: PlaceLocation): string | null {
-    if (!/^Powered by Geoapify(?:\s+·\s+|$)/u.test(place.attribution ?? "") || !place.subtitle) return null;
-    const parts = place.subtitle.normalize("NFC").split(/[,，]/u).map(part => part.trim());
-    if (parts.length > 3 || parts.some(part => !part)) return null;
+type AddressLocality = { country?: string; city?: string; region?: string; includeCountry?: boolean };
 
-    const tailCountry = countryCodes.get(placeKey(parts.at(-1) ?? ""));
-    const country = countryCodes.get(placeKey(place.country ?? ""));
-    if (tailCountry && country && tailCountry !== country) return null;
-    if (tailCountry) parts.pop();
-    if (!parts.length || parts.length > 2) return null;
+function addressLocality(place: PlaceLocation, countryCode?: string): AddressLocality {
+    if (!/^Powered by Geoapify(?:\s+·\s+|$)/u.test(place.attribution ?? "") || !place.subtitle) return {};
+    const parts = place.subtitle.normalize("NFC").split(/[,，]/u).map(part => part.trim()).filter(Boolean);
+    const tailCountry = parts.at(-1);
+    const tailCode = countryCodes.get(placeKey(tailCountry ?? ""));
+    if (tailCode && countryCode && tailCode !== countryCode) return {};
+    if (tailCode) parts.pop();
 
-    const [city, region] = parts;
-    const province = canadianProvince(region ?? city);
-    const canadian = (tailCountry ?? country) === "CA";
-    const uniquelyCanadian = Boolean(province && (postal.test(region ?? city) ||
-        Object.hasOwn(provinces, placeKey(region ?? city))));
-    const canadianFormat = canadian || (uniquelyCanadian && !tailCountry && !country);
-    if (!tailCountry && !(canadianFormat && province)) return null;
-    if (parts.length === 1 && canadian && province) {
-        return alreadyInName(place.name, province) ? null : province;
+    const last = parts.at(-1) ?? "";
+    const province = canadianProvince(last);
+    const code = tailCode ?? countryCode;
+    const country = tailCode ? tailCountry : undefined;
+    const hasCanadianPostalCode = postal.test(last);
+    if (hasCanadianPostalCode && code && code !== "CA") return { country };
+    const canadian = code === "CA" || (!code && (hasCanadianPostalCode || Object.hasOwn(provinces, placeKey(last))));
+    if (canadian && province) {
+        const city = parts.at(-2) ?? "";
+        return { country, city: isLocality(city) ? city : undefined, region: province };
     }
-    if (!isLocality(city) || region && !isLocality(region) && !(province && canadianFormat)) return null;
+    if (!country) return {};
 
-    const regionLabel = province && canadianFormat ? province : region;
-    const components = [city, regionLabel].filter((part): part is string =>
+    const withoutPostalCode = last.replace(/^\d{4,6}\s+/u, "");
+    const italianProvince = code === "IT" && withoutPostalCode !== last
+        ? /^(.*?)\s+([A-Z]{2})$/u.exec(withoutPostalCode) : null;
+    if (italianProvince && isLocality(italianProvince[1])) {
+        return { country, city: italianProvince[1], region: italianProvince[2], includeCountry: true };
+    }
+    if (!isLocality(withoutPostalCode)) return { country };
+    const previous = parts.at(-2) ?? "";
+    return parts.length === 2 && isLocality(previous)
+        ? { country, city: previous, region: withoutPostalCode }
+        : { country, city: withoutPostalCode };
+}
+
+export function placeLocality(place: PlaceLocation): string | null {
+    const country = place.country?.trim();
+    const countryCode = countryCodes.get(placeKey(country ?? ""));
+    const city = place.city?.trim();
+    const region = place.region?.trim();
+    const fromAddress = addressLocality(place, countryCode);
+    const parts = city || region
+        ? [city, region && countryCode === "CA" ? canadianProvince(region) ?? region : region]
+        : [fromAddress.city, fromAddress.region, fromAddress.includeCountry ? fromAddress.country : undefined];
+    const components = parts.filter((part): part is string =>
         typeof part === "string" && !alreadyInName(place.name, part));
-    return [...new Map(components.map(part => [placeKey(part), part])).values()].join(", ") || null;
+    const locality = [...new Map(components.map(part => [placeKey(part), part])).values()].join(", ");
+    if (locality) return locality;
+    const countryLabel = country || fromAddress.country;
+    return countryLabel && !alreadyInName(place.name, countryLabel) ? countryLabel : null;
 }

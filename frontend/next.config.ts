@@ -4,10 +4,10 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   agentRules: false,
   async headers() {
-    return [{
-      source: "/verify-email",
+    return ["/verify-email", "/reset-password"].map(source => ({
+      source,
       headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
-    }];
+    }));
   },
   cacheComponents: true,
   partialPrefetching: true,

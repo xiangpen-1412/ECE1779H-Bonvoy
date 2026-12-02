@@ -1,9 +1,6 @@
-import Link from "next/link";
+import { MessageThread } from "@/features/messages/messaging";
 
-export default function ConversationPage() {
-    return <div className="shell page-section">
-        <h1 className="editorial-title">Conversation unavailable</h1>
-        <p className="lede">Live conversations are awaiting the messaging backend.</p>
-        <Link className="button button-secondary" href="/messages">Try the messaging preview</Link>
-    </div>;
+export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = await params;
+    return <MessageThread id={id} />;
 }

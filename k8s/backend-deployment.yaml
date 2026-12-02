@@ -13,16 +13,20 @@ spec:
       labels:
         app: backend
     spec:
+      securityContext:
+        fsGroup: 1000
       serviceAccountName: bonvoy-monitor
       imagePullSecrets:
         - name: ghcr-pull
       containers:
         - name: backend
-          image: ghcr.io/xiangpen-1412/ece1779h-bonvoy-backend:a706f95e8301ede84b857984d692393204218e21
+          image: ghcr.io/xiangpen-1412/ece1779h-bonvoy-backend:93ed20603dafe2ff389c93d835e57d9b285f6cd8
           command: [sh, -c, "npm run db:deploy && exec npm start"]
           ports:
             - name: http
               containerPort: 4000
+            - name: https
+              containerPort: 4443
           envFrom:
             - secretRef:
                 name: admin-integrations
@@ -30,6 +34,18 @@ spec:
             - secretRef:
                 name: bonvoy-gmail
           env:
+            - name: ENABLE_PRIVATE_MESSAGING
+              value: "true"
+            - name: BONVOY_PASSWORD_RESET_ENABLED
+              value: "true"
+            - name: BONVOY_BACKEND_TLS_ENABLED
+              value: "true"
+            - name: HTTPS_PORT
+              value: "4443"
+            - name: HTTPS_CERT_PATH
+              value: /run/bonvoy/tls/tls.crt
+            - name: HTTPS_KEY_PATH
+              value: /run/bonvoy/tls/tls.key
             - name: FRONTEND_ORIGIN
               valueFrom:
                 configMapKeyRef:
@@ -43,6 +59,9 @@ spec:
             - name: DATABASE_URL
               value: "postgresql://bonvoy:$(POSTGRES_PASSWORD)@postgres:5432/bonvoy"
           volumeMounts:
+            - name: backend-tls
+              mountPath: /run/bonvoy/tls
+              readOnly: true
             - name: backend-env
               mountPath: /app/.env.local
               subPath: app.env
@@ -52,6 +71,10 @@ spec:
               path: /health
               port: http
       volumes:
+        - name: backend-tls
+          secret:
+            secretName: bonvoy-backend-tls
+            defaultMode: 0440
         - name: backend-env
           secret:
             secretName: backend-env

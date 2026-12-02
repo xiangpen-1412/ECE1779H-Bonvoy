@@ -4,12 +4,15 @@ import type {
     Response,
 } from "express";
 
+import { httpConfig } from "../../../config/http.js";
+
 const REFRESH_COOKIE_NAME = "refresh_token";
 
 const REFRESH_TOKEN_PATTERN = /^[A-Za-z0-9._-]{10,100}$/;
 
 const refreshCookieOptions: CookieOptions = {
     httpOnly: true,
+    secure: URL.parse(httpConfig.frontendOrigin)?.protocol === "https:",
     sameSite: "lax",
     path: "/api/auth",
 }
