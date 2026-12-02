@@ -421,10 +421,6 @@
     .recommendationHeroImage {
         aspect-ratio: 2.35;
     }
-
-    .destinationRecLink[data-has-cover="false"] > :global(.destination-picture) {
-        aspect-ratio: 3.6;
-    }
 }
 
 @media (max-width: 380px) {

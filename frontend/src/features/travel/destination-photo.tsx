@@ -7,6 +7,7 @@ import { travelApi } from "./travel-api";
 
 export function useDestinationPhoto(id: string | undefined, localCover: string | null) {
     const [failed, setFailed] = useState<string | null>(null);
+    const [decoded, setDecoded] = useState<string | null>(null);
     const { data } = useQuery({
         queryKey: ["destination-photo", id],
         queryFn: ({ signal }) => travelApi.destinationPhoto(id!, signal),
@@ -14,10 +15,17 @@ export function useDestinationPhoto(id: string | undefined, localCover: string |
         staleTime: query => query.state.data ? 30 * 60_000 : 60_000,
         retry: false,
     });
-    const online = data && !localCover && failed !== data.src ? data : null;
-    const src = localCover ?? online?.src ?? null;
-    return { online, src, onCommonsError: online ? () => setFailed(online.src) : undefined };
+    const candidate = data && !localCover && failed !== data.src ? data : null;
+    const commons = candidate ? {
+        src: candidate.src,
+        decoded: decoded === candidate.src,
+        onDecoded: () => setDecoded(candidate.src),
+        onError: () => setFailed(candidate.src),
+    } : undefined;
+    return { online: commons?.decoded ? candidate : null, src: localCover, commons };
 }
+
+export type DestinationPhotoCandidate = NonNullable<ReturnType<typeof useDestinationPhoto>["commons"]>;
 
 export function DestinationPhotoCredit({ photo }: { photo: CommonsPhoto | null }) {
     if (!photo) return null;

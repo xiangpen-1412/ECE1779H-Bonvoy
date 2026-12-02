@@ -146,6 +146,7 @@ h1, h2, h3, p, ul, ol { margin: 0; }
     color: var(--muted);
 }
 .destination-picture img, .post-picture img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+.destination-picture .destination-picture-pending { visibility: hidden; }
 .destination-card:hover img, .post-picture:hover img { transform: scale(1.035); }
 .destination-card .eyebrow { margin-bottom: .2rem; }
 .destination-card h3, .post-card h3 { font: 500 clamp(1.52rem, 2.35vw, 2.35rem)/1.1 var(--serif); letter-spacing: -.045em; }
@@ -285,6 +286,7 @@ dialog::backdrop { background: #0006; }
     .hero-media[data-photo="lisbon"] { object-position: 46% center; }
     .hero-media[data-photo="amalfi-coast"] { object-position: 54% center; }
     .hero-photo-controls { right: 1rem; bottom: .8rem; font-size: .8rem; }
+    .hero-credit-author { display: none; }
     .destination-grid, .journal-grid { grid-template-columns: 1fr; gap: 1.1rem; }
     .form-grid { grid-template-columns: 1fr; }
     .section-heading { align-items: start; flex-wrap: wrap; row-gap: .5rem; }

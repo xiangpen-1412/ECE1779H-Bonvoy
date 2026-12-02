@@ -15,10 +15,10 @@ import { tasteApi, tasteKey, type TasteItem } from "./taste-api";
 import styles from "./taste.module.css";
 
 function DestinationRecommendation({ item }: { item: TasteItem }) {
-    const { online, src, onCommonsError } = useDestinationPhoto(item.id, destinationCoverPath(item.slug ?? ""));
+    const { online, src, commons } = useDestinationPhoto(item.id, destinationCoverPath(item.slug ?? ""));
     return <article className={styles.destinationRecommendation}>
-        <Link className={styles.destinationRecLink} data-has-cover={Boolean(src)} href={"/destinations/" + encodeURIComponent(item.id)}>
-            <Picture src={src} alt="" onCommonsError={onCommonsError} />
+        <Link className={styles.destinationRecLink} href={"/destinations/" + encodeURIComponent(item.id)}>
+            <Picture src={src} alt="" commons={commons} />
             <div className={styles.destinationRecCopy}>
                 {item.country && <p className="eyebrow">{item.country}</p>}
                 <h3>{item.name}<ArrowUpRight size={17} className={styles.cardArrow} aria-hidden="true" /></h3>

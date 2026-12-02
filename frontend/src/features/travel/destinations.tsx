@@ -168,7 +168,7 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
             <p className="eyebrow">{destination.country}</p>
             <h1 className="editorial-title">{destination.name}</h1>
         </header>
-        <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" onCommonsError={photo.onCommonsError} />
+        <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" commons={photo.commons} />
         <DestinationPhotoCredit photo={photo.online} />
         {destination.subtitle && <p className="lede">{destination.subtitle}</p>}
         {destination.attribution && <small>{destination.attribution}</small>}
