@@ -1,29 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { travelApi, describeFailure } from "./travel-api";
 import { FailureNotice, useViewerId } from "./travel-ui";
 import { PlaceName } from "./place-name";
 
-export function PlaceExplorer({ catalogQuery, fallback }: {
-    catalogQuery: string;
-    fallback?: { clearFiltersHref: string; interestFiltered: boolean };
+export function PlaceExplorer({ query, interestFiltered }: {
+    query: string;
+    interestFiltered: boolean;
 }) {
-    const [manual, setManual] = useState<{ catalogQuery: string; input: string }>();
-    const input = fallback && manual?.catalogQuery !== catalogQuery ? catalogQuery : manual?.input ?? "";
-    const [query, setQuery] = useState("");
     const [rating, setRating] = useState("");
     const viewerId = useViewerId();
     const router = useRouter();
     const cache = useQueryClient();
-    useEffect(() => {
-        const handle = setTimeout(() => setQuery(input.trim()), 300);
-        return () => clearTimeout(handle);
-    }, [input]);
-    const current = query === input.trim() && query.length >= 2 ? query : "";
+    const current = query.length >= 2 && /[\p{L}\p{N}]/u.test(query) ? query : "";
     const places = useQuery({
         queryKey: ["account", viewerId, "place-search", current],
         queryFn: ({ signal }) => travelApi.places(current, signal),
@@ -41,22 +33,15 @@ export function PlaceExplorer({ catalogQuery, fallback }: {
     });
     const suggestions = places.isSuccess ? places.data.items.filter((place, index, items) =>
         items.findIndex(item => item.placeId === place.placeId) === index) : [];
-    if (!viewerId) return null;
-    return <section className="content-panel" aria-labelledby="external-place-title">
-        <h2 className="section-title" id="external-place-title">{fallback ? "Map places" : "Find somewhere new"}</h2>
-        {fallback && <div className="inline-actions">
-            <p>No destinations match your search.</p>
-            <Link href={fallback.clearFiltersHref} className="text-link">Clear filters</Link>
-        </div>}
-        <label className="field">Search the place catalog
-            <input type="search" placeholder="Try Moraine Lake" maxLength={120} value={input}
-                onChange={event => setManual({ catalogQuery, input: event.target.value })} />
-        </label>
+    if (!viewerId || !current) return null;
+    return <section className="content-panel detail-section" aria-labelledby="external-place-title">
+        <h2 className="section-title" id="external-place-title">Map places</h2>
+        <p>More places to discover and mark as visited.</p>
         {current && places.isFetching && <p role="status">Searching places…</p>}
         {current && places.isError && <FailureNotice retry={() => void places.refetch()}>{describeFailure(places.error, "Could not search places.")}</FailureNotice>}
         {current && places.isSuccess && !suggestions.length && <p>No places matched.</p>}
         {current && suggestions.length > 0 && <>
-            {fallback?.interestFiltered && <p>The selected interest is unverified for these map suggestions.</p>}
+            {interestFiltered && <p>The selected interest is unverified for these map suggestions.</p>}
             <label className="field">Optional rating
                 <select value={rating} onChange={event => setRating(event.target.value)}>
                     <option value="">No rating</option>
