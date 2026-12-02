@@ -13,6 +13,8 @@ spec:
       labels:
         app: backend
     spec:
+      securityContext:
+        fsGroup: 1000
       serviceAccountName: bonvoy-monitor
       imagePullSecrets:
         - name: ghcr-pull
@@ -23,6 +25,8 @@ spec:
           ports:
             - name: http
               containerPort: 4000
+            - name: https
+              containerPort: 4443
           envFrom:
             - secretRef:
                 name: admin-integrations
@@ -31,11 +35,17 @@ spec:
                 name: bonvoy-gmail
           env:
             - name: ENABLE_PRIVATE_MESSAGING
-              value: "false"
+              value: "true"
             - name: BONVOY_PASSWORD_RESET_ENABLED
-              value: "false"
+              value: "true"
             - name: BONVOY_BACKEND_TLS_ENABLED
-              value: "false"
+              value: "true"
+            - name: HTTPS_PORT
+              value: "4443"
+            - name: HTTPS_CERT_PATH
+              value: /run/bonvoy/tls/tls.crt
+            - name: HTTPS_KEY_PATH
+              value: /run/bonvoy/tls/tls.key
             - name: FRONTEND_ORIGIN
               valueFrom:
                 configMapKeyRef:
@@ -49,6 +59,9 @@ spec:
             - name: DATABASE_URL
               value: "postgresql://bonvoy:$(POSTGRES_PASSWORD)@postgres:5432/bonvoy"
           volumeMounts:
+            - name: backend-tls
+              mountPath: /run/bonvoy/tls
+              readOnly: true
             - name: backend-env
               mountPath: /app/.env.local
               subPath: app.env
@@ -58,6 +71,10 @@ spec:
               path: /health
               port: http
       volumes:
+        - name: backend-tls
+          secret:
+            secretName: bonvoy-backend-tls
+            defaultMode: 0440
         - name: backend-env
           secret:
             secretName: backend-env

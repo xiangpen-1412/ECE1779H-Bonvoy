@@ -48,6 +48,9 @@ spec:
               scheme: HTTPS
               port: https
           volumeMounts:
+            - name: backend-trust
+              mountPath: /etc/nginx/backend-trust
+              readOnly: true
             - name: tls
               mountPath: /etc/nginx/tls
               readOnly: true
@@ -55,6 +58,9 @@ spec:
               mountPath: /etc/nginx/conf.d
               readOnly: true
       volumes:
+        - name: backend-trust
+          configMap:
+            name: bonvoy-backend-trust
         - name: tls
           secret:
             secretName: bonvoy-ip-tls

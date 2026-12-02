@@ -10,3 +10,6 @@ spec:
     - name: http
       port: 4000
       targetPort: http
+    - name: https
+      port: 4443
+      targetPort: https
