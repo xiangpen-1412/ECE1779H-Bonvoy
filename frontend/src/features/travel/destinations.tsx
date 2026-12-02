@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useAuth } from "@/component/auth/auth-provider";
 import { PlaceExplorer } from "./place-explorer";
 import { VisitControl } from "./social-actions";
-import { RestaurantDiscoveryLink } from "@/features/taste/restaurant-discovery";
 import { DestinationTaste } from "@/features/taste/taste-panel";
 import { useDestinationMatches } from "@/features/taste/taste-queries";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -112,7 +111,6 @@ export function Explorer() {
     if (stories) return <>{storySearch}<h2 className="section-title">{postTag ? "Stories tagged #" + postTag : "Travel stories"}</h2><PostFeed q={postQ ?? undefined} tag={postTag} /></>;
     return <>
         <DestinationFilters key={q + ":" + tag} q={q} tag={tag} />
-        <RestaurantDiscoveryLink />
         <PlaceExplorer />
         {storySearch}
         {result.isPending && <CardsLoading label="Searching destinations" />}
