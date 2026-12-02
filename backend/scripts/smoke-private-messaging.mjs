@@ -110,6 +110,8 @@ try {
     const send = { body: "Local synthetic message", clientMessageId: randomUUID() };
     const secure = path => request(tlsPort, path, { cert, token: sender.accessToken });
     const availability = inbox + "/availability";
+    const withTraveler = recipientId => inbox + "/with/" + recipientId;
+    const lookup = withTraveler(recipient.id);
 
     expect(await secure(availability), 404, "PRIVATE_MESSAGING_UNAVAILABLE");
     expect(await secure(inbox), 404, "PRIVATE_MESSAGING_UNAVAILABLE");
@@ -122,6 +124,10 @@ try {
     const capability = await secure(availability);
     assert.deepEqual(expect(capability, 200, "SUCCESS"), { enabled: true });
     assert.match(capability.headers["cache-control"], /private, no-store/);
+    expect(await request(tlsPort, lookup, { cert }), 401, "AUTH_TOKEN_MISSING");
+    expect(await secure(withTraveler("invalid-id")), 400, "VALIDATION_ERROR");
+    assert.deepEqual(expect(await secure(lookup), 200, "SUCCESS"), { conversationId: null });
+    assert.deepEqual(expect(await secure(inbox), 200, "SUCCESS").items, []);
 
     const startBody = { recipientId: recipient.id, ...send };
     const started = await request(tlsPort, inbox, { cert, token: sender.accessToken, body: startBody });
@@ -129,11 +135,19 @@ try {
     const thread = inbox + "/" + conversationId;
     const messages = thread + "/messages";
     for (const [path, body] of [
-        [availability], [inbox], [inbox, startBody], [thread], [messages], [messages, send],
+        [availability], [inbox], [inbox, startBody], [lookup], [thread], [messages], [messages, send],
     ]) {
         expect(await request(plainPort, path, { token: sender.accessToken, body, forwardedProto: "https" }),
             404, "PRIVATE_MESSAGING_UNAVAILABLE");
     }
+
+    const located = await secure(lookup);
+    assert.deepEqual(expect(located, 200, "SUCCESS"), { conversationId });
+    assert.match(located.headers["cache-control"], /private, no-store/);
+    const reverseLookup = await request(tlsPort, withTraveler(sender.id), { cert, token: recipient.accessToken });
+    assert.deepEqual(expect(reverseLookup, 200, "SUCCESS"), { conversationId });
+    const outsiderLookup = await request(tlsPort, lookup, { cert, token: outsider.accessToken });
+    assert.deepEqual(expect(outsiderLookup, 200, "SUCCESS"), { conversationId: null });
 
     const received = await request(tlsPort, messages, { cert, token: recipient.accessToken });
     assert.deepEqual(expect(received, 200, "SUCCESS").items.map(message => message.body), [send.body]);
@@ -143,7 +157,7 @@ try {
 
     delete process.env.ENABLE_PRIVATE_MESSAGING;
     expect(await secure(messages), 404, "PRIVATE_MESSAGING_UNAVAILABLE");
-    console.log("Private messaging smoke passed: default off, real TLS, HTTPS frontend origin, authentication and participant isolation.");
+    console.log("Private messaging smoke passed: default off, real TLS, HTTPS frontend origin, authentication, conversation lookup and participant isolation.");
 } finally {
     await Promise.all(servers.map(server => new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());

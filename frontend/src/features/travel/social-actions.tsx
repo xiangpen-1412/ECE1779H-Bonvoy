@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FriendProfileAction } from "@/features/circles/friend-actions";
 import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
+import { composeMessagePath } from "@/features/messages/message-paths";
 import { isApiError } from "@/lib/api/api-erros";
 import { tasteKey } from "@/features/taste/taste-api";
 import { request } from "@/lib/request/request";
@@ -127,7 +128,7 @@ export function AuthorProfile({ id }: { id: string }) {
             {author.bio && <p className="lede">{author.bio}</p>}
             {author.id !== viewerId && <div className="inline-actions">
                 <FriendProfileAction viewerId={viewerId} person={author} />
-                {messagingAvailable && <Link className="button button-secondary" href={"/messages?to=" + encodeURIComponent(author.id)}>Message</Link>}
+                {messagingAvailable && <Link className="button button-secondary" href={composeMessagePath(author.id)}>Message</Link>}
                 <button className="button button-secondary" type="button"
                     disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
                     {author.isFollowing ? "Unfollow" : "Follow"}

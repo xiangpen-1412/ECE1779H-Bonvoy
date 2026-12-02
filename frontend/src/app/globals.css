@@ -308,13 +308,15 @@ dialog::backdrop { background: #0006; }
 .mail-inbox-header { justify-content: space-between; }
 .mail-inbox-header h2, .mail-thread-header h2 { font: 500 clamp(1.45rem,2.25vw,2.2rem)/1.12 var(--serif); letter-spacing: -.045em; }
 .mail-placeholder { padding: 1.15rem; display: grid; gap: .7rem; color: var(--muted); }
-.mail-inbox > ul { list-style: none; margin: 0; padding: 0; }
+.mail-inbox > ul, .mail-friends > ul { list-style: none; margin: 0; padding: 0; }
+.mail-friends .mail-inbox-header { min-height: 0; border-top: 1px solid var(--line); }
 .stream-state { display: inline-flex; gap: .4rem; align-items: center; padding: .25rem .48rem; border-radius: 5px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
 .stream-state span { width: 7px; height: 7px; border-radius: 50%; background: #996126; }
 .stream-connected { color: #225748; background: #e6eee2; }
 .stream-connected span { background: #29725a; }
 .conversation-link { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--line); color: var(--deep); }
 .conversation-link:hover, .conversation-link[aria-current="page"] { background: var(--sage); }
+.conversation-link strong { overflow-wrap: anywhere; }
 .conversation-link p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: .85rem; }
 .mail-content { min-width: 0; }
 .mail-empty { min-height: 100%; padding: 2rem; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; }

@@ -30,6 +30,11 @@ function memberFilter(userId: string): Prisma.PrivateConversationWhereInput {
     return { OR: [{ firstUserId: userId }, { secondUserId: userId }] };
 }
 
+function conversationPair(userId: string, recipientId: string) {
+    const [firstUserId, secondUserId] = [userId, recipientId].sort();
+    return { firstUserId, secondUserId };
+}
+
 function conversationNotFound() {
     return new AppError({
         statusCode: 404,
@@ -95,6 +100,14 @@ export async function getConversation(userId: string, id: string) {
     ], { isolationLevel: "RepeatableRead" });
     if (!row) throw conversationNotFound();
     return conversationView(row, userId);
+}
+
+export async function findConversationId(userId: string, recipientId: string) {
+    const row = await prisma.privateConversation.findUnique({
+        where: { firstUserId_secondUserId: conversationPair(userId, recipientId) },
+        select: { id: true },
+    });
+    return row?.id ?? null;
 }
 
 export async function listMessages(
@@ -226,8 +239,7 @@ export async function startConversation(userId: string, recipientId: string, inp
             message: "Choose another traveler to message.",
         });
     }
-    const [firstUserId, secondUserId] = [userId, recipientId].sort();
-    const pair = { firstUserId, secondUserId };
+    const pair = conversationPair(userId, recipientId);
     try {
         return await prisma.$transaction(async tx => {
             const where = { firstUserId_secondUserId: pair };

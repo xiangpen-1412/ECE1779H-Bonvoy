@@ -47,6 +47,8 @@ export const conversationApi = {
         conversationRequest<{ enabled: boolean }>(base + "/availability", { signal }),
     list: (cursor: string | null, signal: AbortSignal) =>
         conversationRequest<Page<Conversation>>(pagePath(base, cursor), { signal }),
+    findWith: (recipientId: string, signal: AbortSignal) =>
+        conversationRequest<{ conversationId: string | null }>(base + "/with/" + encodeURIComponent(recipientId), { signal }),
     find: (id: string, signal: AbortSignal) => conversationRequest<Conversation>(threadPath(id), { signal }),
     messages: (id: string, cursor: string | null, signal: AbortSignal) =>
         conversationRequest<Page<Message>>(pagePath(messagePath(id), cursor), { signal }),
