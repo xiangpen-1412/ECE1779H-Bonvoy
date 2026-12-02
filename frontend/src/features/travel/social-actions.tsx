@@ -126,18 +126,20 @@ export function AuthorProfile({ id }: { id: string }) {
             <PersonAvatar person={author} /><p className="eyebrow">Traveler profile</p>
             <h1 className="editorial-title">{name(author)}</h1>
             {author.bio && <p className="lede">{author.bio}</p>}
+            {author.id !== viewerId && <div className="inline-actions">
+                <FriendProfileAction viewerId={viewerId} person={author} />
+                {messagingAvailable && <Link className="button button-secondary" href={composeMessagePath(author.id)}>Message</Link>}
+                <button className="button button-secondary" type="button"
+                    disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
+                    {author.isFollowing ? "Unfollow" : "Follow"}
+                </button>
+            </div>}
             <div className="inline-actions">
                 <button className="button button-secondary" aria-pressed={connections === "followers"} type="button"
                     onClick={() => setConnections(connections === "followers" ? null : "followers")}>{author.followerCount} followers</button>
                 <button className="button button-secondary" aria-pressed={connections === "following"} type="button"
                     onClick={() => setConnections(connections === "following" ? null : "following")}>{author.followingCount} following</button>
                 <span>{author.postCount} stories</span>
-                {author.id !== viewerId && <button className="button button-primary" type="button"
-                    disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
-                    {author.isFollowing ? "Unfollow" : "Follow"}
-                </button>}
-                {messagingAvailable && author.id !== viewerId && <Link className="button button-secondary" href={composeMessagePath(author.id)}>Message</Link>}
-                {author.id !== viewerId && <FriendProfileAction viewerId={viewerId} person={author} />}
             </div>
             {follow.isError && <p className="field-error" role="alert">{describeFailure(follow.error, "Could not update follow.")}</p>}
         </header>

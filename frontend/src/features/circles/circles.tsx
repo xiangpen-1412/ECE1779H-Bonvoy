@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Search, UsersRound } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
@@ -43,8 +43,8 @@ function TravelerSearch({ viewerId, messagingAvailable }: { viewerId: string; me
     }
 
     const people = travelers.data?.pages.flatMap(page => page.items) ?? [];
-    return <section className={styles.panel + " " + styles.finder} aria-labelledby="circle-find-title">
-        <h2 className={styles.sectionTitle} id="circle-find-title">Find travelers</h2>
+    return <section className={styles.panel + " " + styles.finder} id="find-friends" tabIndex={-1} aria-labelledby="circle-find-title">
+        <h2 className={styles.sectionTitle} id="circle-find-title">Find friends</h2>
         <form className={styles.inlineForm} onSubmit={search}>
             <label className="field"><span className="sr-only">Traveler name</span>
                 <input type="search" placeholder="Search by name" value={input} maxLength={100}
@@ -74,13 +74,30 @@ function CirclesContent({ viewerId }: { viewerId: string }) {
     const incoming = friends.data?.incoming ?? [];
     const outgoing = friends.data?.outgoing ?? [];
 
+    useEffect(() => {
+        function focusSection() {
+            const hash = window.location.hash;
+            if (hash !== "#find-friends" && hash !== "#friends") return;
+            const section = document.getElementById(hash.slice(1));
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView();
+        }
+
+        focusSection();
+        window.addEventListener("hashchange", focusSection);
+        return () => window.removeEventListener("hashchange", focusSection);
+    }, []);
+
     return <div className={"shell page-section " + styles.page}>
         <header className={"page-heading " + styles.pageHeading}>
             <h1 className="editorial-title">Travel circles</h1>
-            <p className="lede">Find your friends and gather your group for the next trip.</p>
+            <p className="lede">Find travelers, manage friend requests, and plan group trips.</p>
+            <div className="inline-actions">
+                <a className="button button-primary" href="#find-friends">Find friends</a>
+            </div>
         </header>
         <div className={styles.grid}>
-            <section className={styles.panel} aria-labelledby="circle-friends-title">
+            <section className={styles.panel} id="friends" tabIndex={-1} aria-labelledby="circle-friends-title">
                 <div className={styles.panelHeading}>
                     <div className={styles.panelIcon}><UsersRound size={19} aria-hidden="true" /></div>
                     <h2 className={styles.sectionTitle} id="circle-friends-title">Friends</h2>
