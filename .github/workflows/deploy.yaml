@@ -31,13 +31,58 @@ jobs:
           docker build -t "$FRONTEND_IMAGE" ./frontend
 
       - name: Publish to GitHub Container Registry
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+          set +x
+          set -euo pipefail
+          shopt -s nocasematch
+
+          login_to_ghcr() {
             printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-            docker push --platform linux/amd64 "$image"
-          done
+          }
+
+          publish_with_retry() {
+            local operation=$1
+            shift
+            local attempt status output
+            local max_attempts=3 delay=2
+            local permanent_error='(^|[[:space:]:])(401|403|unauthorized|forbidden|denied)([[:space:][:punct:]]|$)|authentication required|invalid credentials|incorrect username or password|invalid reference format|tag does not exist|no such image|manifest unknown|name unknown'
+            local transport_error='(^|[[:space:]:])(eof|timeout)([[:space:][:punct:]]|$)|client\.timeout exceeded|timed out|context deadline exceeded|connection reset|broken pipe'
+            local image_digest='digest:[[:space:]]+(sha256:[[:xdigit:]]{64})([[:space:]]|$)'
+
+            for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+              # Save Docker output for error classification without logging auth URLs.
+              if output=$("$@" 2>&1); then
+                printf '%s succeeded (attempt %d/%d).\n' "$operation" "$attempt" "$max_attempts"
+                if [[ $output =~ $image_digest ]]; then
+                  printf '%s digest: %s\n' "$operation" "${BASH_REMATCH[1]}"
+                fi
+                return 0
+              else
+                status=$?
+              fi
+
+              if [[ $output =~ $permanent_error || ! $output =~ $transport_error ]]; then
+                printf '::error::%s failed with a non-retryable Docker error (exit %d).\n' "$operation" "$status"
+                return "$status"
+              fi
+
+              if ((attempt == max_attempts)); then
+                printf '::error::%s failed after %d attempts due to transport errors (exit %d).\n' "$operation" "$max_attempts" "$status"
+                return "$status"
+              fi
+
+              printf '::warning::%s hit a transport error (attempt %d/%d, exit %d). Retrying in %ds.\n' "$operation" "$attempt" "$max_attempts" "$status" "$delay"
+              sleep "$delay"
+              delay=$((delay * 2))
+            done
+          }
+
+          publish_with_retry "GHCR login" login_to_ghcr
+          publish_with_retry "Backend image push" docker push --platform linux/amd64 "$BACKEND_IMAGE"
+          publish_with_retry "Frontend image push" docker push --platform linux/amd64 "$FRONTEND_IMAGE"
 
       - name: Deploy to Kubernetes
         env:
