@@ -21,9 +21,16 @@ Use Node.js 24 and npm. Install dependencies with `npm ci` separately in `fronte
 
 A reliable demo sequence uses a verified account and an existing destination: sign in, create a story, reload it, interact with a second demo account, and show the saved/rated activity in Profile. Rehearse external autocomplete and image upload separately before presenting those as live.
 
+## Account email and password recovery
+
+- Registration saves a pending account before requesting verification delivery from Gmail. An API response with `MAIL_DELIVERY_FAILED` means that attempt failed. Wait 60 seconds before using **Resend verification email**. A resend can return a generic success response when the account is already verified, missing, or still in the cooldown. The backend logs the Gmail stage (`oauth` or `send`) and HTTP status when available. Gmail acceptance confirms it received the send request. The recipient’s mailbox determines final delivery.
+- Password recovery is off by default. The recovery API requires `PASSWORD_RESET_ENABLED=true`, a canonical HTTPS `FRONTEND_ORIGIN` without a trailing slash, and a TLS connection to Express. Provide both `HTTPS_CERT_PATH` and `HTTPS_KEY_PATH` to serve the backend over TLS. Use a certificate the upstream proxy can verify, configure the Kubernetes readiness probe for HTTPS, and restart the backend when those certificate files rotate. The current HTTP-only Kubernetes path cannot enable recovery. Redirect public HTTP to HTTPS at the edge and verify Gmail delivery to an approved test inbox before enabling the flag. The initial auth migration already provides the password reset table.
+- **Forgot password?** on the sign-in page sends eligible, verified accounts a link that expires in 20 minutes. Responses for eligible and ineligible addresses use the same copy. Each account can receive one request per minute and up to three per hour. Each recovery endpoint also limits request volume per source address as seen by the API. Resetting the password consumes all active reset links and revokes existing sessions. Sign in again with the new password.
+
 ## Checks
 
 - Backend: `npm run db:generate`, `npm run typecheck`, `npm run build`.
+- Account email: migrate an empty disposable loopback PostgreSQL database named `bonvoy_auth_smoke`. With `openssl` on the path, run `AUTH_SMOKE_DATABASE_URL=postgresql://bonvoy@127.0.0.1:5432/bonvoy_auth_smoke node --import tsx scripts/smoke-auth-recovery.mjs` from `backend/`, adjusting the local connection as needed. The test uses synthetic addresses, a temporary TLS certificate, and a local mail catcher. Add `--registration-only` to check the registration and resend flow separately.
 - Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 - With the frontend running and Playwright resolvable, run `node frontend/scripts/smoke-composer.mjs` from the repository root for a provider-boundary replay. See the script's environment options. This does not contact real Geoapify or Spaces.
 

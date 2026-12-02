@@ -43,6 +43,8 @@ export type RegisterResponse = {
 
 export type VerifyEmailResponse = { result: "EMAIL_VERIFIED" };
 export type ResendVerificationResponse = { result: "VERIFICATION_EMAIL_REQUESTED" };
+export type ForgotPasswordResponse = { result: "PASSWORD_RESET_REQUESTED" };
+export type ResetPasswordResponse = { result: "PASSWORD_RESET" };
 
 export type MeResponse = {
     user: AuthUser & {

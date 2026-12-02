@@ -1,7 +1,10 @@
+import { TLSSocket } from "node:tls";
+
 import {
     parseRegisterInput,
     parseVerifyEmailInput,
-    parseResendVerificationInput,
+    parseAuthEmailInput,
+    parseResetPasswordInput,
 } from "./schemas/auth.schema.js";
 import { register } from "./services/registration.service.js";
 import {
@@ -12,6 +15,8 @@ import {
     registrationRateLimiter,
     verificationResendRateLimiter,
     emailVerificationRateLimiter,
+    passwordResetRateLimiter,
+    passwordResetRequestRateLimiter,
 } from "../../middleware/registration-rate-limit.js";
 import { Router } from "express";
 
@@ -36,6 +41,12 @@ import { refreshRateLimiter } from "../../middleware/refresh-rate-limit.js";
 import { refreshSession } from "./services/refresh.service.js";
 import {AppError} from "../../common/errors/app-error.js";
 import { logoutSession } from "./services/logout.service.js";
+import {
+    deliverPasswordResetEmail,
+    preparePasswordResetEmail,
+    requirePasswordResetOrigin,
+    resetPassword,
+} from "./services/password-reset.service.js";
 
 export const authRouter = Router();
 
@@ -223,7 +234,7 @@ authRouter.post(
     requireTrustedOrigin,
     requireJsonBody,
     async (req, res) => {
-        const input = parseResendVerificationInput(req.body);
+        const input = parseAuthEmailInput(req.body);
         const result = await resendVerificationEmail(input.email);
 
         const body = ResultBodyFactory.ok(
@@ -237,5 +248,50 @@ authRouter.post(
         body.requestId = res.locals.requestId;
 
         res.status(202).json(body);
+    },
+);
+
+authRouter.post(
+    "/forgot-password",
+    passwordResetRequestRateLimiter,
+    requireTrustedOrigin,
+    requireJsonBody,
+    async (req, res) => {
+        const origin = requirePasswordResetOrigin(req.socket instanceof TLSSocket);
+        const { email } = parseAuthEmailInput(req.body);
+        const message = await preparePasswordResetEmail(email, origin);
+
+        const body = ResultBodyFactory.ok(
+            { result: "PASSWORD_RESET_REQUESTED" },
+            "If an account is eligible, we'll send a password reset link.",
+        );
+        body.path = req.baseUrl + req.path;
+        body.method = req.method;
+        body.requestId = res.locals.requestId;
+
+        res.status(202).json(body);
+        if (message) void deliverPasswordResetEmail(message);
+    },
+);
+
+authRouter.post(
+    "/reset-password",
+    passwordResetRateLimiter,
+    requireTrustedOrigin,
+    requireJsonBody,
+    async (req, res) => {
+        requirePasswordResetOrigin(req.socket instanceof TLSSocket);
+        await resetPassword(parseResetPasswordInput(req.body));
+        clearRefreshCookie(res);
+
+        const body = ResultBodyFactory.ok(
+            { result: "PASSWORD_RESET" },
+            "Password updated. Sign in with your new password.",
+        );
+        body.path = req.baseUrl + req.path;
+        body.method = req.method;
+        body.requestId = res.locals.requestId;
+
+        res.status(200).json(body);
     },
 );

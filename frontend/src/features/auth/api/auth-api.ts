@@ -1,5 +1,6 @@
 import { request } from "@/lib/request/request";
 import type {
+    ForgotPasswordResponse,
     LoginInput,
     LoginResponse,
     LogoutResponse,
@@ -7,6 +8,7 @@ import type {
     RegisterInput,
     RegisterResponse,
     ResendVerificationResponse,
+    ResetPasswordResponse,
     VerifyEmailResponse,
 } from "./auth-type";
 
@@ -17,6 +19,8 @@ const AUTH_ENDPOINTS = {
     register: "/api/auth/register",
     verifyEmail: "/api/auth/verify-email",
     resendVerification: "/api/auth/resend-verification",
+    forgotPassword: "/api/auth/forgot-password",
+    resetPassword: "/api/auth/reset-password",
 } as const;
 
 const publicPost = {
@@ -40,6 +44,18 @@ export const authApi = {
         return request<ResendVerificationResponse>(AUTH_ENDPOINTS.resendVerification, {
             ...publicPost,
             body: { email },
+        });
+    },
+    forgotPassword: (email: string) => {
+        return request<ForgotPasswordResponse>(AUTH_ENDPOINTS.forgotPassword, {
+            ...publicPost,
+            body: { email },
+        });
+    },
+    resetPassword: (token: string, password: string) => {
+        return request<ResetPasswordResponse>(AUTH_ENDPOINTS.resetPassword, {
+            ...publicPost,
+            body: { token, password },
         });
     },
     me: (): Promise<MeResponse> => {

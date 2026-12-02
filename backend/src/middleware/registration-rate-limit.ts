@@ -36,3 +36,13 @@ export const emailVerificationRateLimiter = createLimiter(
     20,
     "Too many email verification attempts. Please try again later.",
 );
+
+export const passwordResetRequestRateLimiter = createLimiter(
+    20,
+    "Too many password reset requests. Please try again later.",
+);
+
+export const passwordResetRateLimiter = createLimiter(
+    20,
+    "Too many password reset attempts. Please try again later.",
+);
