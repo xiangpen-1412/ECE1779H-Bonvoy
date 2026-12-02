@@ -16,10 +16,16 @@ export type Conversation = {
     lastMessageAt: string;
 };
 
-type SendMessage = { body: string; clientMessageId: string };
+export type GroupMessage = Message & { sender: Person };
+
+export type GroupConversation = { id: string; name: string };
+
+export type SendMessage = { body: string; clientMessageId: string };
 const base = "/api/conversations";
 const threadPath = (id: string) => base + "/" + encodeURIComponent(id);
 const messagePath = (id: string) => threadPath(id) + "/messages";
+const groupPath = (id: string) => base + "/groups/" + encodeURIComponent(id);
+const groupMessagePath = (id: string) => groupPath(id) + "/messages";
 const pagePath = (path: string, cursor: string | null) => cursor ? path + "?cursor=" + encodeURIComponent(cursor) : path;
 
 export function hasSecureMessagingTransport(): boolean {
@@ -54,6 +60,13 @@ export const conversationApi = {
         conversationRequest<Page<Message>>(pagePath(messagePath(id), cursor), { signal }),
     messagesAfter: (id: string, after: string, signal: AbortSignal) =>
         conversationRequest<Page<Message>>(messagePath(id) + "?" + new URLSearchParams({ after }), { signal }),
+    findGroup: (id: string, signal: AbortSignal) => conversationRequest<GroupConversation>(groupPath(id), { signal }),
+    groupMessages: (id: string, cursor: string | null, signal: AbortSignal) =>
+        conversationRequest<Page<GroupMessage>>(pagePath(groupMessagePath(id), cursor), { signal }),
+    groupMessagesAfter: (id: string, after: string, signal: AbortSignal) =>
+        conversationRequest<Page<GroupMessage>>(groupMessagePath(id) + "?" + new URLSearchParams({ after }), { signal }),
+    sendGroup: (id: string, input: SendMessage, signal: AbortSignal) =>
+        conversationRequest<GroupMessage>(groupMessagePath(id), { method: "POST", body: input, signal }),
     start: (recipientId: string, input: SendMessage, signal: AbortSignal) =>
         conversationRequest<{ conversationId: string; message: Message }>(base, { method: "POST", body: { recipientId, ...input }, signal }),
     send: (id: string, input: SendMessage, signal: AbortSignal) =>

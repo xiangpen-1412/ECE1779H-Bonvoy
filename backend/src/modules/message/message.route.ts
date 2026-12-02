@@ -7,6 +7,7 @@ import { ResultBodyFactory } from "../../common/response/result-body-factory.js"
 import { httpConfig } from "../../config/http.js";
 import { requireTrustedOrigin } from "../../middleware/require-trusted-origin.js";
 import { requireJsonBody } from "../../middleware/request-basic-guard.js";
+import { getGroupConversation, listGroupMessages, sendGroupMessage } from "./group-message.service.js";
 import { findConversationId, getConversation, listConversations, listMessages, sendMessage, startConversation } from "./message.service.js";
 
 export const messageRouter = Router();
@@ -114,6 +115,22 @@ messageRouter.get("/with/:recipientId", async (req, res) => {
     const conversationId = await findConversationId(viewer(req), recipientId);
     res.set("Cache-Control", "private, no-store");
     sendResult(req, res, { conversationId });
+});
+
+messageRouter.get("/groups/:id", async (req, res) => {
+    const { id } = parse(threadParams, req.params);
+    sendResult(req, res, await getGroupConversation(viewer(req), id));
+});
+
+messageRouter.get("/groups/:id/messages", async (req, res) => {
+    const { id } = parse(threadParams, req.params);
+    const { limit, cursor, after } = parse(historyQuery, req.query);
+    sendResult(req, res, await listGroupMessages(viewer(req), id, limit, after ?? cursor, after !== undefined));
+});
+
+messageRouter.post("/groups/:id/messages", requireJsonBody, async (req, res) => {
+    const { id } = parse(threadParams, req.params);
+    sendResult(req, res, await sendGroupMessage(viewer(req), id, parse(sendInput, req.body)), 201);
 });
 
 messageRouter.get("/:id", async (req, res) => {

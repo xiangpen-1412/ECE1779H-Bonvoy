@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { MessageCircle, Send } from "lucide-react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { MessageCircle, UsersRound } from "lucide-react";
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { circleApi, circleKeys } from "@/features/circles/circle-api";
-import { describeFailure, type Page, type Person } from "@/features/travel/travel-api";
-import { FailureNotice, LocalDate, MoreButton, PersonAvatar, useViewerId } from "@/features/travel/travel-ui";
+import type { Page, Person } from "@/features/travel/travel-api";
+import { FailureNotice, MoreButton, PersonAvatar, useViewerId } from "@/features/travel/travel-ui";
 import { isApiError } from "@/lib/api/api-erros";
 import { request } from "@/lib/request/request";
-import { conversationApi, inboxKey, type Conversation, type Message } from "./conversation-api";
+import { conversationApi, inboxKey, type Conversation, type GroupConversation, type Message, type SendMessage } from "./conversation-api";
 import { useConversationPoll } from "./conversation-poll";
-import { composeMessagePath, messagesPath, messageThreadPath } from "./message-paths";
+import { composeMessagePath, groupThreadPath, messagesPath, messageThreadPath } from "./message-paths";
+import { ThreadPane } from "./thread-pane";
 
 const queryOptions = { staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 const conversationWithKey = (accountId: string, recipientId: string) => [...inboxKey(accountId), "with", recipientId];
@@ -46,6 +47,43 @@ function FriendList({ accountId, recipientId }: { accountId: string; recipientId
                     <strong>{personName(person)}</strong>
                 </Link>
             </li>)}
+        </ul>}
+    </section>;
+}
+
+function GroupAvatar() {
+    return <span className="avatar" aria-hidden="true"><UsersRound size={18} /></span>;
+}
+
+function GroupList({ accountId, pathname }: { accountId: string; pathname: string }) {
+    const client = useQueryClient();
+    const groupKey = circleKeys.groups(accountId);
+    const groups = useQuery({
+        ...queryOptions,
+        staleTime: 0,
+        queryKey: groupKey,
+        queryFn: ({ signal }) => circleApi.groups(signal),
+    });
+    const poll = useConversationPoll(Boolean(groups.data), async signal => {
+        const freshGroups = await circleApi.groups(signal);
+        signal.throwIfAborted();
+        if (!client.isFetching({ queryKey: groupKey, exact: true })) client.setQueryData(groupKey, freshGroups);
+    });
+
+    return <section className="mail-friends" aria-labelledby="mail-groups-title">
+        <div className="mail-inbox-header"><h2 id="mail-groups-title">Groups</h2></div>
+        {groups.isPending && <p className="mail-placeholder" role="status">Loading groups…</p>}
+        {groups.isError && !groups.data && <FailureNotice retry={() => void groups.refetch()}>Could not load your groups.</FailureNotice>}
+        {poll.error !== null && <FailureNotice retry={poll.refresh}>Could not check for group updates.</FailureNotice>}
+        {groups.data?.length === 0 && <p className="mail-placeholder">Your travel groups will appear here.</p>}
+        {groups.data && groups.data.length > 0 && <ul>
+            {groups.data.map(group => {
+                const href = groupThreadPath(group.id);
+                return <li key={group.id}><Link className="conversation-link" href={href} aria-current={pathname === href ? "page" : undefined}>
+                    <GroupAvatar />
+                    <strong>{group.name}</strong>
+                </Link></li>;
+            })}
         </ul>}
     </section>;
 }
@@ -90,7 +128,7 @@ function Inbox({ accountId, recipientId }: { accountId: string; recipientId: str
         await inbox.fetchNextPage();
     }
 
-    return <aside className="mail-inbox" aria-label="Inbox and friends">
+    return <aside className="mail-inbox" aria-label="Inbox, friends, and groups">
         <div className="mail-inbox-header"><h2>Inbox</h2></div>
         {inbox.isPending && <p className="mail-placeholder" role="status">Loading conversations…</p>}
         {inbox.isError && !inbox.data && <FailureNotice retry={() => void inbox.refetch()}>Could not load conversations.</FailureNotice>}
@@ -113,6 +151,7 @@ function Inbox({ accountId, recipientId }: { accountId: string; recipientId: str
         {inbox.isFetchNextPageError && <FailureNotice>Could not load more conversations.</FailureNotice>}
         {(inbox.hasNextPage || needsNewCursor) && <MoreButton busy={inbox.isFetching} action={() => void loadMore()} />}
         <FriendList accountId={accountId} recipientId={recipientId} />
+        <GroupList accountId={accountId} pathname={pathname} />
     </aside>;
 }
 
@@ -133,96 +172,54 @@ export function MessagingFrame({ children }: { children: ReactNode }) {
     </div>;
 }
 
-function clientMessageId() {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-}
-
-type SendInput = { body: string; id: string; controller: AbortController };
-
-function MessageInput({ onSend }: { onSend: (body: string, id: string, signal: AbortSignal) => Promise<void> }) {
-    const [body, setBody] = useState("");
-    const last = useRef<{ body: string; id: string } | null>(null);
-    const pending = useRef<AbortController | null>(null);
-    const input = useRef<HTMLTextAreaElement>(null);
-    const mutation = useMutation({
-        mutationFn: ({ body, id, controller }: SendInput) => onSend(body, id, controller.signal),
-        onSuccess: () => { setBody(""); last.current = null; },
-        onSettled: () => {
-            pending.current = null;
-            input.current?.focus();
-        },
-    });
-
-    useEffect(() => () => pending.current?.abort(), []);
-
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const value = body.trim();
-        if (!value || pending.current) return;
-        if (last.current?.body !== value) last.current = { body: value, id: clientMessageId() };
-        const controller = new AbortController();
-        pending.current = controller;
-        mutation.mutate({ ...last.current, controller });
-    }
-
-    return <form className="message-form" onSubmit={submit}>
-        <label className="field">Message
-            <textarea ref={input} value={body} onChange={event => setBody(event.target.value)} required maxLength={2000} rows={2}
-                placeholder="Write a message…" readOnly={mutation.isPending} />
-        </label>
-        <button className="button button-primary" type="submit" disabled={!body.trim() || mutation.isPending}>
-            <Send size={16} aria-hidden="true" /> {mutation.isPending ? "Sending…" : "Send"}
-        </button>
-        {mutation.isError && <p className="field-error" role="alert">{describeFailure(mutation.error, "Could not send your message. Try again.")}</p>}
-    </form>;
-}
-
-function FirstMessage({ recipientId, accountId }: { recipientId: string; accountId: string }) {
-    const client = useQueryClient();
+function FirstMessage({ recipientId, accountId, onStarted }: {
+    recipientId: string;
+    accountId: string;
+    onStarted: (id: string, signal: AbortSignal) => Promise<void>;
+}) {
     const recipient = useQuery({
         queryKey: ["account", accountId, "author", recipientId],
         queryFn: ({ signal }) => request<Person>("/api/user/" + encodeURIComponent(recipientId), { signal }),
     });
 
-    if (recipient.isPending) return <div className="mail-compose mail-placeholder" role="status">Loading traveler…</div>;
-    if (recipient.isError) return <div className="mail-compose mail-placeholder">
+    if (recipient.isPending) return <div className="mail-placeholder" role="status">Loading traveler…</div>;
+    if (recipient.isError) return <div className="mail-placeholder">
         <FailureNotice retry={() => void recipient.refetch()}>Could not load this traveler.</FailureNotice>
         <Link href={messagesPath} className="text-link">Back to inbox</Link>
     </div>;
 
     const person = recipient.data;
-    return <div className="mail-compose">
-        <header className="mail-thread-header"><PersonAvatar person={person} />
-            <div><h2>Message {personName(person)}</h2><Link className="text-link" href={messagesPath}>Back to inbox</Link></div>
-        </header>
-        <MessageInput onSend={async (body, clientMessageId, signal) => {
+    return <ThreadPane accountId={accountId} title={personName(person)} avatar={<PersonAvatar person={person} />} messages={[]}
+        onSend={async (body, clientMessageId, signal) => {
             const sent = await conversationApi.start(person.id, { body, clientMessageId }, signal);
-            signal.throwIfAborted();
-            client.setQueryData(conversationWithKey(accountId, recipientId), { conversationId: sent.conversationId });
-            void client.invalidateQueries({ queryKey: [...inboxKey(accountId), "inbox"] });
-        }} />
-    </div>;
+            await onStarted(sent.conversationId, signal);
+        }} />;
 }
 
 function RecipientConversation({ recipientId, accountId }: { recipientId: string; accountId: string }) {
     const router = useRouter();
+    const client = useQueryClient();
+    const navigatingTo = useRef<string | null>(null);
+    const pairKey = conversationWithKey(accountId, recipientId);
     const isSelf = recipientId === accountId || recipientId === "me";
     const existing = useQuery({
         ...queryOptions,
-        queryKey: conversationWithKey(accountId, recipientId),
+        queryKey: pairKey,
         queryFn: ({ signal }) => conversationApi.findWith(recipientId, signal),
         enabled: !isSelf,
         staleTime: 0,
     });
     const conversationId = existing.data?.conversationId;
 
+    const openConversation = useCallback((id: string) => {
+        if (navigatingTo.current === id) return;
+        navigatingTo.current = id;
+        router.replace(messageThreadPath(id));
+    }, [router]);
+
     useEffect(() => {
-        if (conversationId) router.replace(messageThreadPath(conversationId));
-    }, [conversationId, router]);
+        if (conversationId) openConversation(conversationId);
+    }, [conversationId, openConversation]);
 
     if (isSelf) return <div className="mail-placeholder">
         <p>Choose another traveler to start a conversation.</p><Link className="text-link" href={messagesPath}>Back to inbox</Link>
@@ -234,7 +231,13 @@ function RecipientConversation({ recipientId, accountId }: { recipientId: string
     if (existing.isPending || (existing.isFetching && !existing.isFetchedAfterMount) || conversationId) {
         return <p className="mail-placeholder" role="status">Loading conversation…</p>;
     }
-    return <FirstMessage recipientId={recipientId} accountId={accountId} />;
+    return <FirstMessage recipientId={recipientId} accountId={accountId} onStarted={async (id, signal) => {
+        await client.cancelQueries({ queryKey: pairKey, exact: true });
+        signal.throwIfAborted();
+        client.setQueryData(pairKey, { conversationId: id });
+        openConversation(id);
+        void client.invalidateQueries({ queryKey: [...inboxKey(accountId), "inbox"] });
+    }} />;
 }
 
 export function InboxHome() {
@@ -244,38 +247,79 @@ export function InboxHome() {
     if (recipientId && accountId) return <RecipientConversation key={recipientId} recipientId={recipientId} accountId={accountId} />;
     return <div className="mail-empty">
         <MessageCircle size={31} aria-hidden="true" />
-        <p>Choose a conversation or select a friend to send a message.</p>
+        <p>Choose a conversation, friend, or group to send a message.</p>
     </div>;
 }
 
-function MessageThreadContent({ id, accountId }: { id: string; accountId: string }) {
+type ThreadKind = "direct" | "group";
+
+type ThreadTransport<T extends Message> = {
+    history: (id: string, cursor: string | null, signal: AbortSignal) => Promise<Page<T>>;
+    after: (id: string, cursor: string, signal: AbortSignal) => Promise<Page<T>>;
+    send: (id: string, input: SendMessage, signal: AbortSignal) => Promise<T>;
+};
+
+const directTransport = {
+    history: conversationApi.messages,
+    after: conversationApi.messagesAfter,
+    send: conversationApi.send,
+};
+const groupTransport = {
+    history: conversationApi.groupMessages,
+    after: conversationApi.groupMessagesAfter,
+    send: conversationApi.sendGroup,
+};
+
+function conversationUnavailable(error: unknown) {
+    return isApiError(error) && (error.status === 403 || error.status === 404);
+}
+
+function ThreadUnavailable() {
+    return <div className="mail-placeholder">
+        <p>This conversation is unavailable.</p>
+        <Link href={messagesPath} className="text-link">Back to inbox</Link>
+    </div>;
+}
+
+function SavedThread<T extends Message>({ id, accountId, kind, title, avatar, transport, senderName }: {
+    id: string;
+    accountId: string;
+    kind: ThreadKind;
+    title: string;
+    avatar: ReactNode;
+    transport: ThreadTransport<T>;
+    senderName?: (message: T) => string;
+}) {
     const client = useQueryClient();
-    const scroller = useRef<HTMLDivElement>(null);
-    const nearBottom = useRef(true);
-    const historyKey = [...inboxKey(accountId), "messages", id];
-    type History = InfiniteData<Page<Message>, string | null>;
-    const conversation = useQuery({
-        ...queryOptions,
-        queryKey: [...inboxKey(accountId), "detail", id],
-        queryFn: ({ signal }) => conversationApi.find(id, signal),
-    });
+    const [sendDenied, setSendDenied] = useState(false);
+    const historyKey = [...inboxKey(accountId), kind, "messages", id];
+    type History = InfiniteData<Page<T>, string | null>;
     const history = useInfiniteQuery({
         ...queryOptions,
         queryKey: historyKey,
         initialPageParam: null as string | null,
-        queryFn: ({ pageParam, signal }) => conversationApi.messages(id, pageParam, signal),
+        queryFn: ({ pageParam, signal }) => transport.history(id, pageParam, signal),
         getNextPageParam: page => page.nextCursor ?? undefined,
-        enabled: conversation.isSuccess,
     });
 
-    const poll = useConversationPoll(Boolean(history.data), async signal => {
+    const poll = useConversationPoll(Boolean(history.data) && !sendDenied, async signal => {
+        const fetchingHistory = () => client.isFetching({ queryKey: historyKey, exact: true }) > 0;
         let after = client.getQueryData<History>(historyKey)?.pages[0]?.items[0]?.id ?? null;
+        if (!after) {
+            const firstPage = await transport.history(id, null, signal);
+            signal.throwIfAborted();
+            if (firstPage.items.length && !fetchingHistory()) {
+                client.setQueryData<History>(historyKey, { pages: [firstPage], pageParams: [null] });
+            }
+            return;
+        }
+
         while (after) {
-            const page = await conversationApi.messagesAfter(id, after, signal);
+            const page = await transport.after(id, after, signal);
             signal.throwIfAborted();
             // A history request holds an older snapshot of the same cache entry.
             // Leave the cursor unchanged when that request is still in flight.
-            if (client.isFetching({ queryKey: historyKey, exact: true })) return;
+            if (fetchingHistory()) return;
             if (page.items.length) {
                 client.setQueryData<History>(historyKey, current => {
                     if (!current) return current;
@@ -288,69 +332,65 @@ function MessageThreadContent({ id, accountId }: { id: string; accountId: string
         }
     });
 
+    if (sendDenied || [history.error, poll.error].some(conversationUnavailable)) return <ThreadUnavailable />;
+
     const chronological = history.data?.pages.flatMap(page => page.items).reverse() ?? [];
-    const lastId = chronological.at(-1)?.id;
+    const notice = <>
+        {history.isPending && <p role="status">Loading messages…</p>}
+        {history.isError && !history.data && <FailureNotice retry={() => void history.refetch()}>Could not load messages.</FailureNotice>}
+        {history.isFetchNextPageError && <FailureNotice>Could not load older messages.</FailureNotice>}
+        {poll.error !== null && <FailureNotice retry={poll.refresh}>Could not check for new messages.</FailureNotice>}
+        {kind === "group" && history.data && chronological.length === 0 && <p>No messages yet.</p>}
+    </>;
 
-    useEffect(() => {
-        if (scroller.current && nearBottom.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-    }, [lastId]);
+    return <ThreadPane accountId={accountId} title={title} avatar={avatar} messages={chronological} senderName={senderName}
+        notice={notice} onLoadOlder={history.hasNextPage ? history.fetchNextPage : undefined} loadingOlder={history.isFetchingNextPage}
+        onSend={history.data ? async (body, clientMessageId, signal) => {
+            try {
+                await transport.send(id, { body, clientMessageId }, signal);
+            } catch (error) {
+                if (!signal.aborted && conversationUnavailable(error)) setSendDenied(true);
+                throw error;
+            }
+            signal.throwIfAborted();
+            poll.refresh();
+        } : undefined} />;
+}
 
-    if (conversation.isPending) return <p className="mail-placeholder" role="status">Loading conversation…</p>;
-    const unavailable = [conversation.error, history.error, poll.error].some(error => isApiError(error) && error.status === 404);
-    if (unavailable || conversation.isError) return <div className="mail-placeholder">
-        {unavailable ? <p>This conversation is unavailable.</p>
-            : <FailureNotice retry={() => void conversation.refetch()}>Could not load this conversation.</FailureNotice>}
+function ThreadContent({ id, accountId, kind }: { id: string; accountId: string; kind: ThreadKind }) {
+    const group = kind === "group";
+    const conversation = useQuery<Conversation | GroupConversation>({
+        ...queryOptions,
+        queryKey: [...inboxKey(accountId), kind, "detail", id],
+        queryFn: ({ signal }) => group ? conversationApi.findGroup(id, signal) : conversationApi.find(id, signal),
+        staleTime: group ? 0 : Infinity,
+        refetchOnMount: group ? "always" : true,
+    });
+
+    if (conversationUnavailable(conversation.error)) return <ThreadUnavailable />;
+    if (conversation.isError) return <div className="mail-placeholder">
+        <FailureNotice retry={() => void conversation.refetch()}>Could not load this conversation.</FailureNotice>
         <Link href={messagesPath} className="text-link">Back to inbox</Link>
     </div>;
-
-    const person = conversation.data.participant;
-
-    async function loadOlder() {
-        const before = scroller.current?.scrollHeight ?? 0;
-        const top = scroller.current?.scrollTop ?? 0;
-        await history.fetchNextPage();
-        requestAnimationFrame(() => {
-            if (scroller.current) scroller.current.scrollTop = top + scroller.current.scrollHeight - before;
-        });
+    if (conversation.isPending || (group && conversation.isFetching && !conversation.isFetchedAfterMount)) {
+        return <p className="mail-placeholder" role="status">Loading conversation…</p>;
     }
 
-    return <div className="mail-thread">
-        <header className="mail-thread-header">
-            <PersonAvatar person={person} />
-            <div><h2>{personName(person)}</h2><Link className="text-link thread-back" href={messagesPath}>Back to inbox</Link></div>
-        </header>
-        <div className="message-history" ref={scroller} onScroll={event => {
-            const node = event.currentTarget;
-            nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 100;
-        }}>
-            {history.isPending && <p role="status">Loading messages…</p>}
-            {history.isError && !history.data && <FailureNotice retry={() => void history.refetch()}>Could not load messages.</FailureNotice>}
-            {history.isFetchNextPageError && <FailureNotice>Could not load older messages.</FailureNotice>}
-            {poll.error !== null && <FailureNotice retry={poll.refresh}>Could not check for new messages.</FailureNotice>}
-            {history.hasNextPage && <MoreButton busy={history.isFetchingNextPage} action={() => void loadOlder()} label="Load older messages" />}
-            <ol className="message-list" aria-label="Message history" aria-live="polite">
-                {chronological.map(message => {
-                    const mine = message.senderId === accountId;
-                    return <li className={"message-row" + (mine ? " sent" : "")} key={message.id}>
-                        <div className="message-bubble">
-                            <span className="sr-only">{mine ? "You" : personName(person)}: </span>
-                            <p>{message.body}</p>
-                            <LocalDate value={message.createdAt} />
-                        </div>
-                    </li>;
-                })}
-            </ol>
-        </div>
-        {history.data && <MessageInput onSend={async (body, clientMessageId, signal) => {
-            await conversationApi.send(id, { body, clientMessageId }, signal);
-            signal.throwIfAborted();
-            nearBottom.current = true;
-            poll.refresh();
-        }} />}
-    </div>;
+    if ("participant" in conversation.data) {
+        const person = conversation.data.participant;
+        return <SavedThread id={id} accountId={accountId} kind={kind} title={personName(person)} avatar={<PersonAvatar person={person} />}
+            transport={directTransport} />;
+    }
+    return <SavedThread id={id} accountId={accountId} kind={kind} title={conversation.data.name} avatar={<GroupAvatar />}
+        transport={groupTransport} senderName={message => personName(message.sender)} />;
 }
 
 export function MessageThread({ id }: { id: string }) {
     const accountId = useViewerId();
-    return accountId ? <MessageThreadContent id={id} accountId={accountId} key={id} /> : null;
+    return accountId ? <ThreadContent id={id} accountId={accountId} kind="direct" key={id} /> : null;
+}
+
+export function GroupMessageThread({ id }: { id: string }) {
+    const accountId = useViewerId();
+    return accountId ? <ThreadContent id={id} accountId={accountId} kind="group" key={id} /> : null;
 }

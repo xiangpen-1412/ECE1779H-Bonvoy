@@ -58,6 +58,7 @@ model AuthUser {
     privateConversationsAsFirst  PrivateConversation[] @relation("PrivateConversationFirst")
     privateConversationsAsSecond PrivateConversation[] @relation("PrivateConversationSecond")
     privateMessages              PrivateMessage[]
+    travelGroupMessages          TravelGroupMessage[]
 
     @@map("auth_users")
 }

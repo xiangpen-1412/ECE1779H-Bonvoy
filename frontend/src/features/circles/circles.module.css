@@ -80,6 +80,13 @@
     border-bottom: 0;
 }
 
+.personIdentity {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-width: 0;
+}
+
 .personLink {
     display: inline-flex;
     align-items: center;
@@ -106,15 +113,40 @@
     padding-inline: .67rem;
 }
 
-.muted,
-.friendLabel {
+.muted {
     color: var(--muted);
     font-size: .9rem;
 }
 
-.friendLabel {
-    color: var(--forest);
-    font-weight: 650;
+.friendStatus {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: #e6f3ec;
+    color: #235b43;
+}
+
+.friendTooltip {
+    position: absolute;
+    z-index: 2;
+    inset-block-end: 100%;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    border-radius: .3rem;
+    padding: .2rem .45rem;
+    background: var(--deep);
+    color: var(--paper-light);
+    font-size: .78rem;
+    white-space: nowrap;
+    visibility: hidden;
+}
+
+.friendStatus:is(:hover, :focus-visible) .friendTooltip {
+    visibility: visible;
 }
 
 .requestSection {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle, UserRoundPlus } from "lucide-react";
+import { MessageCircle, UserRoundCheck, UserRoundPlus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { composeMessagePath } from "@/features/messages/message-paths";
@@ -19,6 +19,13 @@ export function CirclePersonLink({ person }: { person: Person }) {
         <PersonAvatar person={person} />
         <span>{circleName(person)}</span>
     </Link>;
+}
+
+export function FriendStatusBadge() {
+    return <span className={styles.friendStatus} role="img" aria-label="Friends" tabIndex={0}>
+        <UserRoundCheck size={15} aria-hidden="true" />
+        <span aria-hidden="true" className={styles.friendTooltip}>Friends</span>
+    </span>;
 }
 
 export function FriendControls({ viewerId, person, state, allowRemove = false, prominent = false, messagingAvailable = false }: {
@@ -46,6 +53,8 @@ export function FriendControls({ viewerId, person, state, allowRemove = false, p
         },
     });
 
+    if (state === "accepted" && !allowRemove && !messagingAvailable) return null;
+
     return <div className={styles.friendControls}>
         {state === "none" && <button className={prominent ? "button button-primary" : "button button-secondary"} type="button"
             aria-label={"Add friend " + name} disabled={change.isPending} onClick={() => change.mutate("send")}>
@@ -66,10 +75,9 @@ export function FriendControls({ viewerId, person, state, allowRemove = false, p
             href={composeMessagePath(person.id)} aria-label={"Message " + name}>
             <MessageCircle size={16} aria-hidden="true" /> Message
         </Link>}
-        {state === "accepted" && (allowRemove
-            ? <button className="button button-secondary" type="button" aria-label={"Remove friend " + name}
-                disabled={change.isPending} onClick={() => change.mutate("remove")}>Remove friend</button>
-            : <span className={styles.friendLabel}>Friends</span>)}
+        {state === "accepted" && allowRemove && <button className="button button-secondary" type="button"
+            aria-label={"Remove friend " + name} disabled={change.isPending}
+            onClick={() => change.mutate("remove")}>Remove friend</button>}
         {change.isError && <p className="field-error" role="alert">{describeFailure(change.error, "Could not update this friendship.")}</p>}
     </div>;
 }
@@ -82,5 +90,6 @@ export function FriendProfileAction({ viewerId, person }: { viewerId: string; pe
     if (relationship.isPending) return <span className={styles.muted} role="status">Checking friendship…</span>;
     if (relationship.isError) return <button className="button button-secondary" type="button"
         onClick={() => void relationship.refetch()}>Retry friendship status</button>;
+    if (relationship.data.state === "accepted") return <FriendStatusBadge />;
     return <FriendControls viewerId={viewerId} person={person} state={relationship.data.state} prominent />;
 }

@@ -14,14 +14,16 @@ model Friendship {
 }
 
 model TravelGroup {
-    id          String   @id @default(uuid()) @db.Uuid
-    ownerId     String   @map("owner_id") @db.Uuid
-    name        String   @db.VarChar(80)
-    description String?  @db.VarChar(280)
-    createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+    id                  String   @id @default(uuid()) @db.Uuid
+    ownerId             String   @map("owner_id") @db.Uuid
+    name                String   @db.VarChar(80)
+    description         String?  @db.VarChar(280)
+    createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+    lastMessagePosition Int      @default(0) @map("last_message_position")
 
-    owner   AuthUser            @relation("TravelGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-    members TravelGroupMember[]
+    owner    AuthUser             @relation("TravelGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+    members  TravelGroupMember[]
+    messages TravelGroupMessage[]
 
     @@index([ownerId])
     @@map("travel_groups")

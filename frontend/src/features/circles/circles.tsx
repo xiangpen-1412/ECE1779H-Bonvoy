@@ -7,7 +7,7 @@ import { usePrivateMessagingAvailable } from "@/features/messages/messaging-avai
 import type { Person } from "@/features/travel/travel-api";
 import { FailureNotice, MoreButton, useViewerId } from "@/features/travel/travel-ui";
 import { circleApi, circleKeys, type FriendState } from "./circle-api";
-import { CirclePersonLink, FriendControls } from "./friend-actions";
+import { CirclePersonLink, FriendControls, FriendStatusBadge } from "./friend-actions";
 import { TravelGroups } from "./travel-groups";
 import styles from "./circles.module.css";
 
@@ -19,7 +19,10 @@ function FriendRow({ person, state, viewerId, allowRemove = false, messagingAvai
     messagingAvailable?: boolean;
 }) {
     return <li className={styles.personRow}>
-        <CirclePersonLink person={person} />
+        <div className={styles.personIdentity}>
+            <CirclePersonLink person={person} />
+            {state === "accepted" && <FriendStatusBadge />}
+        </div>
         <FriendControls person={person} state={state} viewerId={viewerId} allowRemove={allowRemove}
             messagingAvailable={messagingAvailable} />
     </li>;
@@ -122,7 +125,7 @@ function CirclesContent({ viewerId }: { viewerId: string }) {
                     )}</ul>
                 </section>}
             </section>
-            <TravelGroups viewerId={viewerId} friends={friends.data?.accepted} />
+            <TravelGroups viewerId={viewerId} friends={friends.data?.accepted} messagingAvailable={messagingAvailable} />
             <TravelerSearch viewerId={viewerId} messagingAvailable={messagingAvailable} />
         </div>
     </div>;

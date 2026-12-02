@@ -31,3 +31,20 @@ model PrivateMessage {
     @@unique([senderId, clientMessageId])
     @@map("private_messages")
 }
+
+model TravelGroupMessage {
+    id              String   @id @default(uuid()) @db.Uuid
+    groupId         String   @map("group_id") @db.Uuid
+    position        Int
+    senderId        String   @map("sender_id") @db.Uuid
+    clientMessageId String   @map("client_message_id") @db.Uuid
+    body            String   @db.VarChar(2000)
+    createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+    group  TravelGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+    sender AuthUser    @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+    @@unique([groupId, position])
+    @@unique([senderId, clientMessageId])
+    @@map("travel_group_messages")
+}

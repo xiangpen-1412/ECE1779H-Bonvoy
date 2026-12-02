@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ChevronDown, Map, Plus } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, Map, MessageCircle, Plus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { groupThreadPath } from "@/features/messages/message-paths";
 import { describeFailure, type Person } from "@/features/travel/travel-api";
 import { FailureNotice } from "@/features/travel/travel-ui";
 import { circleApi, circleKeys, type TravelGroup } from "./circle-api";
@@ -52,11 +54,12 @@ function CreateGroup({ viewerId, onCreated, onCancel }: {
 
 type GroupAction = { kind: "add" | "remove"; userId: string } | { kind: "delete" };
 
-function GroupCard({ group, viewerId, friends, initiallyOpen }: {
+function GroupCard({ group, viewerId, friends, initiallyOpen, messagingAvailable }: {
     group: TravelGroup;
     viewerId: string;
     friends: Person[] | undefined;
     initiallyOpen: boolean;
+    messagingAvailable: boolean;
 }) {
     const client = useQueryClient();
     const [selected, setSelected] = useState("");
@@ -94,6 +97,11 @@ function GroupCard({ group, viewerId, friends, initiallyOpen }: {
             </summary>
             <div className={styles.groupContent}>
                 {group.description && <p className={styles.groupDescription}>{group.description}</p>}
+                {messagingAvailable && <div className="inline-actions">
+                    <Link className="button button-secondary" href={groupThreadPath(group.id)} aria-label={"Message " + group.name}>
+                        <MessageCircle size={16} aria-hidden="true" /> Message group
+                    </Link>
+                </div>}
                 <ul aria-label={"Members of " + group.name} className={styles.personList}>
                     <li className={styles.personRow}><CirclePersonLink person={group.owner} /><span className={styles.muted}>Organizer</span></li>
                     {group.members.map(member => <li className={styles.personRow} key={member.id}>
@@ -135,7 +143,11 @@ function GroupCard({ group, viewerId, friends, initiallyOpen }: {
     </li>;
 }
 
-export function TravelGroups({ viewerId, friends }: { viewerId: string; friends: Person[] | undefined }) {
+export function TravelGroups({ viewerId, friends, messagingAvailable }: {
+    viewerId: string;
+    friends: Person[] | undefined;
+    messagingAvailable: boolean;
+}) {
     const [isCreating, setIsCreating] = useState(false);
     const [createdGroup, setCreatedGroup] = useState<string | null>(null);
     const groups = useQuery({
@@ -160,7 +172,7 @@ export function TravelGroups({ viewerId, friends }: { viewerId: string; friends:
         </div>}
         {groups.data && groups.data.length > 0 && <ul className={styles.groupList}>
             {groups.data.map(group => <GroupCard key={group.id} group={group} viewerId={viewerId}
-                friends={friends} initiallyOpen={group.id === createdGroup} />)}
+                friends={friends} initiallyOpen={group.id === createdGroup} messagingAvailable={messagingAvailable} />)}
         </ul>}
     </section>;
 }
