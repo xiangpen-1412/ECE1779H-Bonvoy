@@ -149,6 +149,8 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .destination-card .eyebrow { margin-bottom: .2rem; }
 .destination-card h3, .post-card h3 { font: 500 clamp(1.52rem, 2.35vw, 2.35rem)/1.1 var(--serif); letter-spacing: -.045em; }
 .destination-card:hover h3, .post-card h3 a:hover { text-decoration: underline; text-underline-offset: .15em; }
+.place-name, .composer-selected-place { min-width: 0; overflow-wrap: anywhere; }
+.place-locality { color: var(--muted); font: 500 .82rem/1.35 var(--sans); letter-spacing: normal; }
 
 .journal-section { background: var(--paper); border-block: 1px solid var(--line); }
 .journal-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.3rem; }

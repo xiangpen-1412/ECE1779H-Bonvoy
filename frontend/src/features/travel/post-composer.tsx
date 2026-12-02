@@ -10,11 +10,13 @@ import { isApiError } from "@/lib/api/api-erros";
 import { describeFailure, postKey, refreshPosts, travelApi, type PlaceSuggestion, type Post } from "./travel-api";
 import { CardsLoading, FailureNotice, useViewerId } from "./travel-ui";
 import { PostPhotoInput } from "./post-photo-input";
+import { placeLocality } from "./place-locality";
+import { PlaceName } from "./place-name";
 
 const tagOptions = ["nature", "city", "history", "culture", "food", "beach", "hiking"];
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 type PostInput = Parameters<typeof travelApi.savePost>[0];
-type Selection = { kind: "local" | "external"; id: string; label?: string; attribution?: string | null };
+type Selection = { kind: "local" | "external"; id: string; label?: string; locality?: string | null; attribution?: string | null };
 
 function Composer({ viewerId, existing, preferred }: { viewerId: string; existing?: Post; preferred?: string }) {
     const router = useRouter();
@@ -22,7 +24,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     const [selection, setSelection] = useState<Selection | null>(() => {
         if (existing?.destination) {
             const { id, name, attribution } = existing.destination;
-            return { kind: "local", id, label: name, attribution };
+            return { kind: "local", id, label: name, locality: placeLocality(existing.destination), attribution };
         }
         return preferred && uuid.test(preferred) ? { kind: "local", id: preferred } : null;
     });
@@ -86,7 +88,13 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                 !draft.tags.every((tag: unknown) => typeof tag === "string" && tagOptions.includes(tag)) ||
                 (draft.selection !== null && (!draft.selection || !["local", "external"].includes(draft.selection.kind) ||
                     typeof draft.selection.id !== "string"))) throw new Error("Invalid draft");
-            const location: Selection | null = draft.selection ? { kind: draft.selection.kind, id: draft.selection.id, label: typeof draft.selection.label === "string" ? draft.selection.label : undefined, attribution: typeof draft.selection.attribution === "string" ? draft.selection.attribution : undefined } : null;
+            const location: Selection | null = draft.selection ? {
+                kind: draft.selection.kind,
+                id: draft.selection.id,
+                label: typeof draft.selection.label === "string" ? draft.selection.label : undefined,
+                locality: typeof draft.selection.locality === "string" && draft.selection.locality.length <= 142 ? draft.selection.locality : undefined,
+                attribution: typeof draft.selection.attribution === "string" ? draft.selection.attribution : undefined,
+            } : null;
             setTitle(draft.title);
             setCaption(draft.caption);
             setTags(draft.tags);
@@ -142,7 +150,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     }
 
     function choosePlace(place: PlaceSuggestion) {
-        setSelection({ kind: "external", id: place.placeId, label: place.name, attribution: place.attribution });
+        setSelection({ kind: "external", id: place.placeId, label: place.name, locality: placeLocality(place), attribution: place.attribution });
         setSearch("");
         closePlaceSearch();
     }
@@ -235,6 +243,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
 
     const photoUrl = photo ? preview : originalPhoto.data?.url;
     const selectedLabel = selection?.label ?? selectedLocal.data?.name;
+    const selectedLocality = selection?.locality ?? (selectedLocal.data ? placeLocality(selectedLocal.data) : null);
     const attribution = selection?.attribution ?? selectedLocal.data?.attribution;
     const failure = mutation.error;
     const validation = isApiError(failure) ? failure.fieldErrors.map(error => error.message).join(" ") : "";
@@ -281,14 +290,18 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                                 {suggestions?.map((place, index) => <li key={place.placeId} id={suggestionsId + "-" + index}
                                     role="option" aria-selected={index === activeSuggestion}
                                     onMouseDown={event => event.preventDefault()} onClick={() => choosePlace(place)}>
-                                    <span>{place.name}{place.subtitle ? " · " + place.subtitle : ""}</span>
+                                    <PlaceName name={place.name} locality={placeLocality(place)} />
                                     {place.attribution && <small>{place.attribution}</small>}
                                 </li>)}
                             </ul>}
                         </div>}
                     </div>
                     {selection && <div className="inline-actions">
-                        <span>{selectedLabel ?? (selectedLocal.isError ? "Selected destination unavailable" : "Loading selected destination…")}{attribution && <small> · {attribution}</small>}</span>
+                        <span className="composer-selected-place">
+                            {selectedLabel ? <PlaceName name={selectedLabel} locality={selectedLocality} /> :
+                                selectedLocal.isError ? "Selected destination unavailable" : "Loading selected destination…"}
+                            {attribution && <small> · {attribution}</small>}
+                        </span>
                         <button type="button" className="button button-secondary" onClick={() => setSelection(null)}>Clear destination</button>
                     </div>}
                     <fieldset className="field composer-categories">

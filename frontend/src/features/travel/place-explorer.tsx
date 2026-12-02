@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { travelApi, describeFailure } from "./travel-api";
 import { FailureNotice, useViewerId } from "./travel-ui";
+import { placeLocality } from "./place-locality";
+import { PlaceName } from "./place-name";
 
 export function PlaceExplorer({ catalogQuery, fallback }: {
     catalogQuery: string;
@@ -64,7 +66,7 @@ export function PlaceExplorer({ catalogQuery, fallback }: {
             </label>
             <ul className="comment-list" aria-label="Map suggestions">
                 {suggestions.map(place => <li className="comment-line place-result" key={place.placeId}>
-                    <div className="comment-copy"><strong>{place.name}</strong><p>{place.subtitle}</p><small>{place.attribution}</small></div>
+                    <div className="comment-copy"><strong><PlaceName name={place.name} locality={placeLocality(place)} /></strong><small>{place.attribution}</small></div>
                     <button className="button button-secondary" type="button" disabled={visit.isPending} onClick={() => visit.mutate(place.placeId)}>
                         {visit.isPending && visit.variables === place.placeId ? "Recording…" : "Mark visited"}
                     </button>
