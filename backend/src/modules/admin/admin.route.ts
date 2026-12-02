@@ -1,3 +1,9 @@
+import cookieParser from "cookie-parser";
+import { authConfig } from "../../config/auth.js";
+import { httpConfig } from "../../config/http.js";
+import { jwtConfig } from "../../config/jwt.js";
+import { prisma } from "../../lib/prisma.js";
+import { issueAccessToken } from "../auth/security/access-token.js";
 import { Router } from "express";
 import { z } from "zod";
 import type { Request, Response } from "express";
@@ -17,6 +23,13 @@ import { listAdminUsers, listAdminUserPosts, setAdminUserDisabled } from "./user
 
 export const adminRouter = Router();
 
+const sessionCookie = "bonvoy_admin_session";
+const cookieOptions = {
+    path: "/api/admin", httpOnly: true, sameSite: "strict" as const,
+    secure: httpConfig.frontendOrigin.startsWith("https://"),
+};
+
+adminRouter.use(cookieParser());
 adminRouter.use((_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
@@ -32,10 +45,35 @@ function sendResult<T>(req: Request, res: Response, result: T) {
 
 adminRouter.post("/login", loginRateLimiter, requireTrustedOrigin, requireJsonBody, async (req, res) => {
     const session = await login(parseLoginInput(req.body), "admin");
+    const cookieToken = await issueAccessToken({
+        userId: session.data.user.id, sessionId: session.data.session.sessionId,
+    }, jwtConfig.adminAudience, authConfig.adminSessionTtlSeconds);
+    res.cookie(sessionCookie, cookieToken.accessToken, { ...cookieOptions, expires: session.refreshTokenExpiresAt });
     sendResult(req, res, { accessToken: session.data.accessToken });
 });
 
+adminRouter.use((req, _res, next) => {
+    const cookie = req.cookies?.[sessionCookie];
+    if (!req.headers.authorization && typeof cookie === "string") {
+        req.headers.authorization = "Bearer " + cookie;
+    }
+    next();
+});
 adminRouter.use(requireAdminAuth);
+
+adminRouter.get("/me", (req, res) => {
+    sendResult(req, res, { userId: req.auth!.userId });
+});
+
+adminRouter.post("/logout", requireTrustedOrigin, async (req, res) => {
+    const { sessionId, userId } = req.auth!;
+    await prisma.authSession.updateMany({
+        where: { id: sessionId, userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+    });
+    res.clearCookie(sessionCookie, cookieOptions);
+    sendResult(req, res, {});
+});
 
 adminRouter.get("/overview", async (req, res) => {
     sendResult(req, res, await getCloudOverview());

@@ -107,7 +107,7 @@ export async function login(input: LoginInput, purpose: "user" | "admin" = "user
         ? authConfig.rememberedSessionTtlSeconds
         : authConfig.sessionTtlSeconds;
 
-    if (adminLogin) sessionTtlSeconds = jwtConfig.accessTokenTtlSeconds;
+    if (adminLogin) sessionTtlSeconds = authConfig.adminSessionTtlSeconds;
 
     const issuedAt = new Date();
     const expiresAt = new Date(

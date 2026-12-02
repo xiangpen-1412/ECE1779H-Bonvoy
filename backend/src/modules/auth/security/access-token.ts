@@ -28,13 +28,13 @@ function isUUID(value: unknown): value is string {
     return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
-export async function issueAccessToken(input: AccessTokenInput, audience = jwtConfig.audience): Promise<IssuedAccessToken> {
+export async function issueAccessToken(input: AccessTokenInput, audience = jwtConfig.audience, ttlSeconds = jwtConfig.accessTokenTtlSeconds): Promise<IssuedAccessToken> {
     if (!isUUID(input.userId) || !isUUID(input.sessionId)) {
         throw new Error("Invalid user ID or session ID.");
     }
 
     const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = issuedAt + jwtConfig.accessTokenTtlSeconds;
+    const expiresAt = issuedAt + ttlSeconds;
 
     const accessToken = await new SignJWT({
         type: "access",
@@ -51,7 +51,7 @@ export async function issueAccessToken(input: AccessTokenInput, audience = jwtCo
     return {
         accessToken,
         tokenType: "Bearer",
-        expiresIn: jwtConfig.accessTokenTtlSeconds,
+        expiresIn: ttlSeconds,
         expiresAt: new Date(expiresAt * 1000).toISOString(),
     }
 }

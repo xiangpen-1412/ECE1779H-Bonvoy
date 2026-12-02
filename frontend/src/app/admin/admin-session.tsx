@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,7 +14,7 @@ import { shouldRetryQuery } from "@/lib/query/query-retry";
 
 async function adminRequest<T>(path: string, options: RequestInit) {
     const base = getBaseUrl().replace(/\/+$/, "");
-    const response = await fetch(base + "/api/admin/" + path, { ...options, credentials: "omit", cache: "no-store" });
+    const response = await fetch(base + "/api/admin/" + path, { ...options, credentials: "include", cache: "no-store" });
     const body: ApiResponse<T> = await response.json();
     if (!response.ok || !body.success) {
         throw new ApiError({ kind: "http", status: response.status, code: body.code, message: body.message });
@@ -31,7 +31,7 @@ export function useCloudRequest() {
     return read;
 }
 
-function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
+function SignIn({ onLogin }: { onLogin: () => void }) {
     const [busy, setBusy] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<unknown>(null);
@@ -42,11 +42,11 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
         setBusy(true);
         setError(null);
         try {
-            const { accessToken } = await adminRequest<{ accessToken: string }>("login", {
+            await adminRequest("login", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: String(form.get("email")).trim(), password: form.get("password") }),
             });
-            onLogin(accessToken);
+            onLogin();
         } catch (failure) {
             setError(failure);
         } finally {
@@ -79,15 +79,13 @@ function SignIn({ onLogin }: { onLogin: (token: string) => void }) {
     </section>;
 }
 
-function SignedIn({ token, onExpire, children }: { token: string; onExpire: () => void; children: ReactNode }) {
+function SignedIn({ onExpire, children }: { onExpire: () => void; children: ReactNode }) {
     const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: (count, error) => shouldRetryQuery(error, count) } } }));
     async function request<T>(path: string, signal?: AbortSignal, options: RequestInit = {}) {
-        const headers = new Headers(options.headers);
-        headers.set("Authorization", "Bearer " + token);
         try {
-            return await adminRequest<T>(path, { ...options, signal, headers });
+            return await adminRequest<T>(path, { ...options, signal });
         } catch (error) {
-            if (isApiError(error) && error.status === 401 && !signal?.aborted) onExpire();
+            if (isApiError(error) && (error.status === 401 || error.code === "ADMIN_ACCESS_DENIED" || error.code === "AUTH_ACCOUNT_DISABLED") && !signal?.aborted) onExpire();
             throw error;
         }
     }
@@ -95,23 +93,57 @@ function SignedIn({ token, onExpire, children }: { token: string; onExpire: () =
 }
 
 export function AdminSession({ children }: { children: ReactNode }) {
-    const [token, setToken] = useState<string | null>(null);
+    const [status, setStatus] = useState<"checking" | "signedIn" | "signedOut" | "error">("checking");
+    const [attempt, setAttempt] = useState(0);
+    const [logoutError, setLogoutError] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        adminRequest("me", { signal: controller.signal }).then(
+            () => { if (!controller.signal.aborted) setStatus("signedIn"); },
+            error => {
+                if (controller.signal.aborted) return;
+                const denied = isApiError(error) && (error.status === 401 || error.status === 403);
+                setStatus(denied ? "signedOut" : "error");
+            },
+        );
+        return () => controller.abort();
+    }, [attempt]);
+
+    async function signOut() {
+        setLogoutError(false);
+        try {
+            await adminRequest("logout", { method: "POST" });
+        } catch (error) {
+            if (!isApiError(error) || (error.status !== 401 && error.status !== 403)) {
+                setLogoutError(true);
+                return;
+            }
+        }
+        setStatus("signedOut");
+    }
     const pathname = usePathname();
     return <div className="cloud-frame">
         <header className="cloud-topbar"><div className="cloud-container cloud-nav">
             <div className="cloud-brand"><Brand /><span>Admin</span></div>
-            {token && <><nav aria-label="Admin navigation">
+            {status === "signedIn" && <><nav aria-label="Admin navigation">
                 <Link href="/admin/users" aria-current={pathname === "/admin/users" ? "page" : undefined}>
                     <Users size={16} aria-hidden="true" />Users</Link>
                 <Link href="/admin/overview" aria-current={pathname === "/admin/overview" ? "page" : undefined}>
                     <LayoutDashboard size={16} aria-hidden="true" />Cloud overview</Link>
                 <Link href="/admin/requests" aria-current={pathname === "/admin/requests" ? "page" : undefined}>
                     <Code2 size={17} aria-hidden="true" />API requests</Link>
-            </nav><button type="button" className="cloud-signout" onClick={() => setToken(null)}>
+            </nav><button type="button" className="cloud-signout" onClick={signOut}>
                 <LogOut size={15} aria-hidden="true" />Sign out</button></>}
         </div></header>
         <div className="cloud-container cloud-page">
-            {token ? <SignedIn token={token} onExpire={() => setToken(null)}>{children}</SignedIn> : <SignIn onLogin={setToken} />}
+            {logoutError && status === "signedIn" && <p role="alert">Could not sign out. Please try again.</p>}
+            {status === "checking" && <p role="status">Checking administrator session…</p>}
+            {status === "error" && <p role="alert">Could not check your session. <button onClick={() => {
+                setStatus("checking");
+                setAttempt(attempt + 1);
+            }}>Retry</button></p>}
+            {status === "signedIn" && <SignedIn onExpire={() => setStatus("signedOut")}>{children}</SignedIn>}
+            {status === "signedOut" && <SignIn onLogin={() => { setLogoutError(false); setStatus("signedIn"); }} />}
         </div>
     </div>;
 }
