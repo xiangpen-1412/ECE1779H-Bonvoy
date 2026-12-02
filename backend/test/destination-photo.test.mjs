@@ -5,8 +5,30 @@ import { createDestinationPhotoLookup } from "../src/modules/destination/service
 
 const springfieldIllinois = { lat: 39.798, lon: -89.644, title: "Springfield" };
 const springfieldMassachusetts = { lat: 42.1015, lon: -72.5898, title: "Springfield" };
-const illinois = { provider: "geoapify", canonicalPlaceId: "springfield-il", tags: ["city"] };
+const illinois = { provider: "geoapify", canonicalPlaceId: "springfield-il", tags: [] };
 const massachusetts = { provider: "geoapify", canonicalPlaceId: "springfield-ma", tags: ["city"] };
+
+test("bundled destination images use exact public identities and show maps separately", async () => {
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: () => assert.fail("Known covers do not need a provider request"),
+        fetch: () => assert.fail("Known covers do not need a Commons request"),
+    });
+    const covers = [
+        ["5126245209c6d853c059aeb5ff863fd24540f00102f901969af30100000000920308434e20546f776572", "cn-tower-toronto"],
+        ["51b4121ac6725f5cc0596ad6f79001c64a40f00102f901fc37160200000000920308434e20546f776572", "cn-tower-edmonton"],
+        ["514cb49a8c10fa2c405956af3eb72b514440f00101f901c29e000000000000c00206920308506f736974616e6f", "positano"],
+        ["515f3f1fc0fd1f5d4059751a2931bee54340f00103f90166b16a2b0300000092031be58c97e4baace7bb8fe6b58ee68a80e69cafe5bc80e58f91e58cba", "beijing-etz"],
+        ["51b83c31467fd953c05916562ca803d34540f00103f901651da87e0100000092032056616e61756c6579205374202f20517565656e2053742057202d20534d415254", "vanauley-station"],
+    ];
+    for (const [canonicalPlaceId, id] of covers) {
+        const image = await lookup({ provider: "geoapify", canonicalPlaceId, tags: [] });
+        assert.equal(image?.id, id);
+        assert.match(image.src, /^\/images\/destinations\//);
+        assert.equal(image.kind === "map", id === "vanauley-station");
+        assert.match(image.credit.source, /^https:\/\//);
+        assert.ok(image.credit.author && image.credit.license && image.credit.licenseUrl);
+    }
+});
 
 function commonsPhoto(id, file, coordinates, overrides = {}) {
     const path = "a/ab/" + file;
@@ -104,7 +126,7 @@ test("keeps catalog rows without public evidence and private provider locations 
     for (const id of ["address", "private", "wrong", "raw-private", "street"]) {
         assert.equal(await lookup({ provider: "geoapify", canonicalPlaceId: id, tags: ["city"] }), null);
     }
-    assert.deepEqual(verified, ["address", "private", "wrong", "raw-private", "street"]);
+    assert.deepEqual(verified, ["untagged", "address", "private", "wrong", "raw-private", "street"]);
     assert.equal(requests, 0);
 });
 

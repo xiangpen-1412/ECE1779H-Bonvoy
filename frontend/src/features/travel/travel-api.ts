@@ -7,6 +7,11 @@ type ApiPage<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
 export type Person = { id: string; firstName: string | null; lastName: string | null };
 type PlaceRef = { id: string; slug: string; name: string; country: string | null; subtitle: string | null; attribution: string | null };
+export type DestinationImage = Pick<CommonsPhoto, "id" | "src"> & {
+    kind?: "map";
+    objectPosition?: string;
+    credit: Omit<CommonsPhoto["credit"], "original">;
+};
 type ApiDestination = PlaceRef & { summary: string | null; tags: string[]; averageRating?: number | null; ratingCount?: number };
 export type Destination = ApiDestination & { coverImagePath: string | null };
 export type PlaceSuggestion = {
@@ -59,7 +64,7 @@ export const travelApi = {
         pageModel(await request<ApiPage<ApiDestination>>(withQuery("/api/destinations", { ...pagination(options), q, tag }), { signal }), destinationModel),
     destination: async (id: string, signal?: AbortSignal) => destinationModel(await request<ApiDestination>(destPath(id), { signal })),
     destinationPhoto: async (id: string, signal?: AbortSignal) =>
-        (await request<{ photo: CommonsPhoto | null }>(destPath(id) + "/photo", { signal })).photo,
+        (await request<{ photo: DestinationImage | null }>(destPath(id) + "/photo", { signal })).photo,
     places: (q: string, signal?: AbortSignal) =>
         request<{ items: PlaceSuggestion[] }>(withQuery("/api/places/search", { q }), { signal }),
     posts: async ({ destinationId, authorId, q, tag, ...options }: Pagination & { destinationId?: string; authorId?: string; q?: string; tag?: string }, signal?: AbortSignal) =>
