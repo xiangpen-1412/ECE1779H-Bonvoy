@@ -145,16 +145,17 @@ try {
     async function request(path, body, extraHeaders = {}, method = "POST", baseUrl = apiUrl) {
         const payload = body === undefined ? undefined : JSON.stringify(body);
         const sendRequest = baseUrl === apiUrl ? httpsRequest : httpRequest;
+        const requestHeaders = { Origin: origin, ...extraHeaders };
+        if (requestHeaders.Origin === null) delete requestHeaders.Origin;
         const response = await new Promise((resolve, reject) => {
             const outgoing = sendRequest(`${baseUrl}/api/auth${path}`, {
                 method,
                 headers: {
-                    Origin: origin,
+                    ...requestHeaders,
                     ...(payload === undefined ? {} : {
                         "Content-Type": "application/json",
                         "Content-Length": Buffer.byteLength(payload),
                     }),
-                    ...extraHeaders,
                 },
                 ...(baseUrl === apiUrl ? { ca: tls.cert, servername: "" } : {}),
                 signal: AbortSignal.timeout(10_000),
@@ -165,11 +166,13 @@ try {
         const headers = new Headers(Object.entries(response.headersDistinct)
             .flatMap(([name, values]) => values.map((value) => [name, value])));
         assert.equal(headers.get("cache-control"), "no-store");
-        return { status: response.statusCode, data: JSON.parse(await readBody(response)), headers };
+        const content = await readBody(response);
+        const data = content && headers.get("content-type")?.startsWith("application/json") ? JSON.parse(content) : null;
+        return { status: response.statusCode, data, headers };
     }
 
     function expect(result, status, code, value) {
-        assert.equal(result.status, status, `Expected ${status}, got ${result.data.code}`);
+        assert.equal(result.status, status, `Expected ${status}, got HTTP ${result.status} (${result.data?.code ?? "no code"}).`);
         assert.equal(result.data.code, code);
         if (value) assert.equal(result.data.data?.result, value);
     }
@@ -202,12 +205,69 @@ try {
         assert.fail(`The local catcher did not receive a ${path} link.`);
     }
 
+    const verificationPath = "/api/auth/verify-email";
+    const userGesture = { "Sec-Fetch-User": "?1" };
+
+    function openVerification(link, headers, method = "GET") {
+        return request(`/verify-email${link.search}`, undefined, {
+            Origin: null,
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Dest": "document",
+            ...headers,
+        }, method);
+    }
+
+    function checkRedirect(response, location) {
+        assert.equal(response.status, 303);
+        const actual = response.headers.get("location");
+        assert.ok(actual && new URL(actual, origin).href === new URL(location, origin).href,
+            "Expected a redirect to the correct same-origin verification page.");
+    }
+
+    async function assertStillPending(email, link) {
+        const user = await prisma.authUser.findUniqueOrThrow({ where: { emailNormalized: email } });
+        assert.equal(user.status, "PENDING_VERIFICATION");
+        assert.equal(user.emailVerified, false);
+        const tokenHash = createHash("sha256").update(link.searchParams.get("token")).digest("hex");
+        const token = await prisma.emailVerificationToken.findUniqueOrThrow({ where: { tokenHash } });
+        assert.equal(token.consumedAt, null);
+    }
+
     const email = account("verified");
     await register(email);
-    const verification = await capturedLink(email, "/verify-email");
-    expect(await request("/verify-email", { token: verification.searchParams.get("token") }), 200, "SUCCESS", "EMAIL_VERIFIED");
+    const verification = await capturedLink(email, verificationPath);
+    assert.ok(/^[A-Za-z0-9_-]{43}$/.test(verification.searchParams.get("token") ?? ""), "Expected an emailed verification token.");
+    for (const [method, headers] of [
+        ["HEAD", userGesture],
+        ["GET", { ...userGesture, "Sec-Purpose": "prefetch" }],
+        ["GET", { ...userGesture, Purpose: "prefetch" }],
+    ]) {
+        const preview = await openVerification(verification, headers, method);
+        assert.ok(preview.status >= 200 && preview.status < 400, "Expected a successful preview response.");
+        await assertStillPending(email, verification);
+    }
+    const concurrent = await Promise.all([
+        openVerification(verification, userGesture),
+        openVerification(verification, userGesture),
+    ]);
+    for (const response of concurrent) checkRedirect(response, "/verify-email/verified");
+    checkRedirect(await openVerification(verification, userGesture), "/verify-email/verified");
     const login = await request("/login", { email, password, rememberMe: true });
     expect(login, 200, "SUCCESS");
+
+    const expiredEmail = account("expired");
+    await register(expiredEmail);
+    const expiredLink = await capturedLink(expiredEmail, verificationPath);
+    const expiredUser = await prisma.authUser.findUniqueOrThrow({ where: { emailNormalized: expiredEmail } });
+    await prisma.emailVerificationToken.updateMany({
+        where: { userId: expiredUser.id },
+        data: { createdAt: new Date(Date.now() - 21 * 60_000), expiresAt: new Date(Date.now() - 60_000) },
+    });
+    checkRedirect(await openVerification(expiredLink, userGesture), "/verify-email/invalid");
+    await assertStillPending(expiredEmail, expiredLink);
+    const unknownLink = new URL(verificationPath, origin);
+    unknownLink.searchParams.set("token", randomBytes(32).toString("base64url"));
+    checkRedirect(await openVerification(unknownLink, userGesture), "/verify-email/invalid");
 
     mailFailure = "oauth";
     const retryEmail = account("retry");
@@ -225,8 +285,13 @@ try {
         data: { createdAt: new Date(Date.now() - 61_000) },
     });
     expect(await request("/resend-verification", { email: retryEmail }), 202, "SUCCESS", "VERIFICATION_EMAIL_REQUESTED");
-    const resent = await capturedLink(retryEmail, "/verify-email");
-    expect(await request("/verify-email", { token: resent.searchParams.get("token") }), 200, "SUCCESS", "EMAIL_VERIFIED");
+    const resent = await capturedLink(retryEmail, verificationPath);
+    const browserFallback = await openVerification(resent);
+    checkRedirect(browserFallback, `/verify-email#token=${resent.searchParams.get("token")}`);
+    await assertStillPending(retryEmail, resent);
+    const fallbackUrl = new URL(browserFallback.headers.get("location"), origin);
+    const fallbackToken = new URLSearchParams(fallbackUrl.hash.slice(1)).get("token");
+    expect(await request("/verify-email", { token: fallbackToken }), 200, "SUCCESS", "EMAIL_VERIFIED");
 
     sent = messages.length;
     expect(await request("/resend-verification", { email }), 202, "SUCCESS", "VERIFICATION_EMAIL_REQUESTED");
@@ -237,7 +302,8 @@ try {
     const sendFailedEmail = account("send-failure");
     await register(sendFailedEmail, 503, "MAIL_DELIVERY_FAILED");
     mailFailure = undefined;
-    console.log("PASS registration, verification, resend cooldown, and simulated OAuth and Gmail delivery failures");
+    console.log("PASS one-click email verification, safe previews, browser fallback, concurrent and repeated clicks, expired and invalid links, and sign-in");
+    console.log("PASS registration, resend cooldown, and simulated OAuth and Gmail delivery failures");
 
     if (!process.argv.includes("--registration-only")) {
         let forgotRequests = 0;

@@ -67,7 +67,7 @@ export function RegisterForm() {
                     ) : (
                         <p className="lede" role="status">
                             We sent a verification link to <strong>{registeredEmail}</strong>.
-                            Open it, then confirm your email to sign in.
+                            Open the link to verify your email. Then you can sign in.
                         </p>
                     )}
                     <ResendVerificationForm initialEmail={registeredEmail} />

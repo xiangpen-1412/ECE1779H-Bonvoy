@@ -4,6 +4,7 @@ import { TLSSocket } from "node:tls";
 import {
     parseRegisterInput,
     parseVerifyEmailInput,
+    verifyEmailSchema,
     parseAuthEmailInput,
     parseResetPasswordInput,
 } from "./schemas/auth.schema.js";
@@ -19,7 +20,7 @@ import {
     passwordResetRateLimiter,
     passwordResetRequestRateLimiter,
 } from "../../middleware/registration-rate-limit.js";
-import { Router } from "express";
+import { Router, type ErrorRequestHandler, type NextFunction, type Request, type Response } from "express";
 
 import { ResultBodyFactory } from "../../common/response/result-body-factory.js";
 
@@ -209,6 +210,53 @@ authRouter.post(
 
         res.status(201).json(body);
     },
+);
+
+// HEAD, previews and prefetches must not consume a link or spend its attempt budget.
+authRouter.head("/verify-email", (_req, res) => {
+    res.set("Referrer-Policy", "no-referrer").status(204).end();
+});
+
+const verificationLinkFailure: ErrorRequestHandler = (error, _req, res, _next) => {
+    const location = error instanceof AppError && error.code === "AUTH_EMAIL_VERIFICATION_INVALID"
+        ? "/verify-email/invalid"
+        : `/verify-email#token=${res.locals.verificationToken}`;
+    res.location(location).status(303).end();
+};
+
+authRouter.get(
+    "/verify-email",
+    (req: Request, res: Response, next: NextFunction) => {
+        res.set("Referrer-Policy", "no-referrer");
+        const purpose = ["Sec-Purpose", "Purpose", "X-Purpose", "X-Moz"]
+            .map(header => req.get(header)).join(" ");
+        const mode = req.get("Sec-Fetch-Mode");
+        const destination = req.get("Sec-Fetch-Dest");
+        if (/\b(?:prefetch|prerender|preview)\b/i.test(purpose) || req.get("Next-Router-Prefetch")
+            || (mode && mode !== "navigate") || (destination && destination !== "document")) {
+            res.status(204).end();
+            return;
+        }
+
+        const input = verifyEmailSchema.safeParse({ token: req.query.token });
+        if (!input.success) {
+            res.location("/verify-email/invalid").status(303).end();
+            return;
+        }
+        if (mode !== "navigate" || req.get("Sec-Fetch-User") !== "?1") {
+            // Older mail clients omit Fetch Metadata. Their landing page completes the POST.
+            res.location(`/verify-email#token=${input.data.token}`).status(303).end();
+            return;
+        }
+        res.locals.verificationToken = input.data.token;
+        next();
+    },
+    emailVerificationRateLimiter,
+    async (_req: Request, res: Response) => {
+        await verifyEmail(res.locals.verificationToken);
+        res.location("/verify-email/verified").status(303).end();
+    },
+    verificationLinkFailure,
 );
 
 authRouter.post(
