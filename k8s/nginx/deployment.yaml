@@ -24,18 +24,44 @@ spec:
       containers:
         - name: nginx
           image: nginx:stable-alpine
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              (
+                loaded=$(readlink /etc/nginx/tls/..data)
+                while sleep 30; do
+                  current=$(readlink /etc/nginx/tls/..data)
+                  if [ "$loaded" != "$current" ] && nginx -t && nginx -s reload; then
+                    loaded=$current
+                  fi
+                done
+              ) &
+              exec nginx -g 'daemon off;'
           ports:
+            - name: https
+              containerPort: 443
             - name: http
               containerPort: 80
           readinessProbe:
             httpGet:
               path: /login
-              port: http
+              scheme: HTTPS
+              port: https
           volumeMounts:
+            - name: tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
             - name: config
               mountPath: /etc/nginx/conf.d
               readOnly: true
       volumes:
+        - name: tls
+          secret:
+            secretName: bonvoy-ip-tls
+            defaultMode: 0400
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
         - name: config
           configMap:
             name: nginx-config
