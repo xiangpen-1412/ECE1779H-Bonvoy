@@ -9,6 +9,7 @@ import { requireJsonBody } from "../../middleware/request-basic-guard.js";
 import { geoapifyPlaceIdSchema } from "../place/schemas/place.schemas.js";
 import {
     getDestinationItems,
+    getDestinationRecommendations,
     getRecommendations,
     getRestaurant,
     getRestaurants,
@@ -36,7 +37,7 @@ const idsQuery = z.strictObject({
 });
 const location = z.string().trim().min(2).max(120).optional();
 const restaurantQuery = z.strictObject({ location, q: z.string().trim().min(2).max(120).optional() });
-const recommendationsQuery = z.strictObject({ location });
+const recommendationsQuery = z.strictObject({ location, kind: z.literal("destination").optional() });
 const destinationParams = z.strictObject({ id: z.uuid() });
 const restaurantParams = z.strictObject({ id: geoapifyPlaceIdSchema });
 const ratingInput = z.strictObject({ rating: z.enum(["liked", "okay", "disliked"]).nullable() });
@@ -106,6 +107,10 @@ tasteRouter.put("/restaurants/:id/rating", placeLookupLimiter, requireTrustedOri
 });
 
 tasteRouter.get("/recommendations", placeLookupLimiter, async (req, res) => {
-    const input = parse(recommendationsQuery, req.query);
-    send(req, res, await getRecommendations(userId(req), input.location));
+    const { kind, location } = parse(recommendationsQuery, req.query);
+    const viewer = userId(req);
+    const recommendations = kind === "destination"
+        ? { destinations: await getDestinationRecommendations(viewer) }
+        : await getRecommendations(viewer, location);
+    send(req, res, recommendations);
 });

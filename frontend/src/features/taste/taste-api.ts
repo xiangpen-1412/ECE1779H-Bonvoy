@@ -30,13 +30,6 @@ export type TasteItem = TastePlace & {
 
 type RestaurantSearch = { items: TasteItem[]; providerUnavailable?: boolean };
 
-type Recommendations = {
-    destinations: TasteItem[];
-    restaurants: TasteItem[];
-    restaurantLocation: string | null;
-    restaurantProviderUnavailable: boolean;
-};
-
 const base = "/api/taste";
 const itemsPath = (kind: TasteKind) => base + (kind === "destination" ? "/destinations" : "/restaurants");
 const itemPath = (kind: TasteKind, id: string) => itemsPath(kind) + "/" + encodeURIComponent(id);
@@ -56,8 +49,8 @@ export const tasteApi = {
     restaurants: (location: string, q: string, signal: AbortSignal) =>
         request<RestaurantSearch>(searchPath(itemsPath("restaurant"), { location, q }), { signal }),
     restaurant: (id: string, signal: AbortSignal) => request<TasteItem>(itemPath("restaurant", id), { signal }),
-    recommendations: (location: string, signal: AbortSignal) =>
-        request<Recommendations>(searchPath(base + "/recommendations", { location }), { signal }),
+    destinationRecommendations: (signal: AbortSignal) =>
+        request<{ destinations: TasteItem[] }>(searchPath(base + "/recommendations", { kind: "destination" }), { signal }),
     comparison: (kind: TasteKind, placeId: string, signal: AbortSignal) =>
         request<{ candidate: TastePlace | null }>(searchPath(base + "/comparisons", { kind, placeId }), { signal }),
     compare: (kind: TasteKind, placeId: string, otherPlaceId: string, preferredPlaceId: string) =>

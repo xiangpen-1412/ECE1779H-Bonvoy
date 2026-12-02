@@ -236,19 +236,15 @@
     gap: clamp(2.3rem, 6vw, 4.2rem);
 }
 
-.searchForm, .locationForm {
+.searchForm {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: .65rem;
 }
 
-.searchForm > label, .locationForm > label {
+.searchForm > label {
     flex: 1 1 13rem;
-}
-
-.locationForm {
-    max-width: 38rem;
 }
 
 .listHeading {
@@ -347,20 +343,6 @@
 
 .recommendationHero p {
     margin-top: .9rem;
-}
-
-.jumpLinks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem 1.2rem;
-    margin-top: 1rem;
-}
-
-.jumpLinks a {
-    display: inline-flex;
-    align-items: center;
-    gap: .3rem;
-    font-size: .9rem;
 }
 
 .recommendationHeroImage {

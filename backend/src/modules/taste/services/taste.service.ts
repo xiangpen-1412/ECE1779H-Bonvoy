@@ -260,7 +260,7 @@ export async function rateRestaurant(userId: string, id: string, rating: TasteRa
     return restaurantItem(restaurant, await restaurantTaste(userId));
 }
 
-async function destinationRecommendations(userId: string) {
+export async function getDestinationRecommendations(userId: string) {
     const taste = await destinationTaste(userId);
     const where: Prisma.DestinationWhereInput = {
         visits: { none: { userId } },
@@ -303,7 +303,7 @@ async function restaurantRecommendations(userId: string, location?: string) {
 
 export async function getRecommendations(userId: string, location?: string) {
     const [destinations, restaurants] = await Promise.all([
-        destinationRecommendations(userId),
+        getDestinationRecommendations(userId),
         restaurantRecommendations(userId, location),
     ]);
     return { destinations, ...restaurants };
