@@ -47,7 +47,11 @@ export function errorHandler(
             err.code === "PLACE_SERVICE_UNAVAILABLE" ||
             err.code === "MAIL_DELIVERY_FAILED" ||
             err.code === "STORAGE_NOT_CONFIGURED" ||
-            err.code === "STORAGE_UNAVAILABLE"
+            err.code === "STORAGE_UNAVAILABLE" ||
+            err.code === "GITHUB_NOT_CONFIGURED" ||
+            err.code === "GITHUB_UNAVAILABLE" ||
+            err.code === "BACKUPS_NOT_CONFIGURED" ||
+            err.code === "BACKUPS_UNAVAILABLE"
         )
     ) {
         statusCode = err.statusCode;

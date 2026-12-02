@@ -126,6 +126,7 @@ export async function getPostImageUrl(
     const post = await prisma.post.findUnique({
         where: {
             id: postId,
+            suspendedAt: null,
         },
         select: {
             imageKey: true,

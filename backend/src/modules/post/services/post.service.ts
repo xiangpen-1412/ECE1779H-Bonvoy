@@ -118,7 +118,7 @@ export async function createPost(
 }
 
 export async function getPosts(input: PostListInput) {
-    const where: Prisma.PostWhereInput = {};
+    const where: Prisma.PostWhereInput = { suspendedAt: null };
 
     if (input.q) {
         where.OR = [
@@ -187,6 +187,7 @@ export async function getPost(postId: string) {
     const post = await prisma.post.findUnique({
         where: {
             id: postId,
+            suspendedAt: null,
         },
         select: postSelect,
     });
@@ -345,7 +346,7 @@ async function requirePostAuthor(
 
 export async function requireExistingPost(postId: string): Promise<void> {
     const post = await prisma.post.findUnique({
-        where: { id: postId },
+        where: { id: postId, suspendedAt: null },
         select: { id: true },
     });
 

@@ -7,7 +7,7 @@ import {
 
 export async function getMyLike(postId: string, userId: string) {
     const post = await prisma.post.findUnique({
-        where: { id: postId },
+        where: { id: postId, suspendedAt: null },
         select: {
             likes: {
                 where: { userId },
