@@ -1,5 +1,5 @@
-import { MessagingPreview } from "@/features/messages/messaging-preview";
+import { InboxHome } from "@/features/messages/messaging";
 
 export default function MessagesPage() {
-    return <MessagingPreview />;
+    return <InboxHome />;
 }

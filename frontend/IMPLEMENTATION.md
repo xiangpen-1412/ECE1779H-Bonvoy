@@ -17,23 +17,17 @@ existing API integrations.
 All business data currently requires sign-in. The public homepage offers travel
 photography and a search entry point; protected screens redirect to login.
 
-## Messaging preview
+## Private messaging
 
-/messages displays explicitly labelled fictional conversations. Sending adds a
-preview bubble only to component state; reloading clears it. It never calls an API,
-delivers a message, or claims a live connection. Drafts remain separate per sample
-conversation. Existing live-client modules remain available for integration.
+Verified travelers can open a private conversation using the Message action on
+another traveler's profile. The Messages inbox shows saved conversations, and
+each thread can load older messages and send plain text. Send retries with the
+same draft reuse the message's idempotency key.
 
-The backend developer must supply an agreed conversation contract covering:
-- List and retrieve conversations with authorized membership and pagination.
-- Retrieve message history and send messages with retry/idempotency behavior.
-- Start a private conversation with another user.
-- Document live-event transport, authentication, and reconnection behavior.
-
-The existing conversation-api.ts and conversation-stream.ts express the earlier
-frontend assumptions. Confirm or revise them against the actual handoff before
-mounting MessagingFrame and its child routes. Do not enable that code merely
-because a URL exists.
+While the page is visible and signed in, the inbox refreshes its first page and
+the selected thread checks for messages newer than its latest received message.
+The thread cancels checks when you switch conversations. Polling pauses on
+hidden pages and during sign-out and backs off when requests fail.
 
 ## Other backend dependencies
 
@@ -57,7 +51,8 @@ check; live service verification needs a verified test account and configured AP
 
 Manual demo: sign in, search a destination, create a story and upload one photo,
 open the story, rate its destination, visit the author, bookmark the story and
-remove it from Saved. Open Messages to demonstrate the labelled preview.
+remove it from Saved. Use two verified test accounts to send from a traveler
+profile, reply from the inbox, and reload the thread to check saved history.
 
 ## Drafts and post utilities
 

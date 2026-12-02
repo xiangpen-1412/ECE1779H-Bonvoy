@@ -17,7 +17,7 @@ import type { LoginResponse, MeResponse } from "@/features/auth/api/auth-type";
 import { runSingleRefreshToken, waitForActiveRefresh } from "@/lib/request/request";
 import { clearAccessToken, getAccessToken, getSessionVersion, setAccessToken } from "@/lib/session/access-token";
 import { authApi } from "@/features/auth/api/auth-api";
-import { resumeConversationStreams, stopConversationStreams } from "@/features/messages/conversation-stream";
+import { pauseConversationPolling, resumeConversationPolling } from "@/features/messages/conversation-poll";
 
 type AuthStatus =
     | "loading"
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
     }, [queryClient]);
 
     const resetAuthState = useCallback(() => {
-        stopConversationStreams();
+        pauseConversationPolling();
         clearAccountCache();
         setMe(null);
         setStatus("unauthenticated");
@@ -79,14 +79,14 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
     }, [resetAuthState]);
 
     const createSession = async (loginResponse: LoginResponse) => {
-        stopConversationStreams();
+        pauseConversationPolling();
         setAccessToken(loginResponse.accessToken);
         clearAccountCache();
         const version = getSessionVersion();
         
         try {
             await getMe();
-            if (getSessionVersion() === version) resumeConversationStreams();
+            if (getSessionVersion() === version) resumeConversationPolling();
         } catch (error) {
             if (getSessionVersion() === version) clearSession();
             throw error;
@@ -102,14 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
 
             if (getSessionVersion() !== version) return;
             await getMe();
-            if (getSessionVersion() === version) resumeConversationStreams();
+            if (getSessionVersion() === version) resumeConversationPolling();
         } catch {
             if (getSessionVersion() === version) clearSession();
         }
     }, [clearSession, getMe]);
     
     async function logout() {
-        stopConversationStreams();
+        pauseConversationPolling();
         try {
             await waitForActiveRefresh();
         } catch {
@@ -119,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode}): ReactNode {
         try {
             await authApi.logout();
         } catch (error) {
-            if (getSessionVersion() === version && getAccessToken()) resumeConversationStreams();
+            if (getSessionVersion() === version && getAccessToken()) resumeConversationPolling();
             throw error;
         }
         if (getSessionVersion() === version) clearSession();

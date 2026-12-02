@@ -132,6 +132,7 @@ export function AuthorProfile({ id }: { id: string }) {
                     disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
                     {author.isFollowing ? "Unfollow" : "Follow"}
                 </button>}
+                {author.id !== viewerId && <Link className="button button-secondary" href={"/messages?to=" + encodeURIComponent(author.id)}>Message</Link>}
                 {author.id !== viewerId && <FriendProfileAction viewerId={viewerId} person={author} />}
             </div>
             {follow.isError && <p className="field-error" role="alert">{describeFailure(follow.error, "Could not update follow.")}</p>}
