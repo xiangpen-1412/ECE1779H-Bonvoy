@@ -77,7 +77,7 @@ export function CloudStatus({ error, retry }: { error: unknown; retry: () => voi
             <p>Your Bonvoy account does not have access to Bonvoy Admin.</p><Link href="/">Return to Bonvoy →</Link></div>;
     }
     if (error) {
-        return <div className="cloud-panel cloud-feedback" role="alert"><CircleAlert size={17} aria-hidden="true" /><p>Could not load this data.</p>
+        return <div className="cloud-panel cloud-feedback" role="alert"><CircleAlert size={17} aria-hidden="true" /><p>{isApiError(error) ? error.message : "Could not load this data."}</p>
             <button type="button" className="button button-secondary" onClick={retry}>Try again</button></div>;
     }
     return <p className="cloud-feedback" role="status"><LoaderCircle size={16} className="cloud-spinner" aria-hidden="true" />Loading…</p>;

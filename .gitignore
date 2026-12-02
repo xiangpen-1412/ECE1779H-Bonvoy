@@ -8,3 +8,6 @@
 **/.env*
 !**/.env.example
 **/npm-debug.log*
+
+# Local integration runtime and persistent test data
+.local/

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { PostReview, type AdminPost } from "../admin-controls";
 import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Search } from "lucide-react";
@@ -13,10 +13,6 @@ type Status = "ACTIVE" | "DISABLED" | "PENDING_VERIFICATION";
 type Account = {
     id: string; email: string; firstName: string | null; lastName: string | null;
     status: Status; isAdministrator: boolean; createdAt: string; postCount: number;
-};
-type Post = {
-    id: string; title: string; content: string; tags: string[]; destinationName: string | null;
-    imageUrl: string | null; createdAt: string;
 };
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 
@@ -44,19 +40,21 @@ function AccountReview({ user, back, update }: { user: Account; back: () => void
     const client = useQueryClient();
     const [page, setPage] = useState(1);
     const [confirming, setConfirming] = useState(false);
+    const [reason, setReason] = useState("");
     const path = "users/" + encodeURIComponent(user.id);
     const posts = useQuery({
         queryKey: ["admin", "user-posts", user.id, page],
-        queryFn: ({ signal }) => request<Page<Post>>(path + "/posts?page=" + page, signal),
+        queryFn: ({ signal }) => request<Page<AdminPost>>(path + "/posts?page=" + page, signal),
     });
     const changeStatus = useMutation({
         mutationFn: (disabled: boolean) => request<{ id: string; status: Status }>(path + "/status", undefined, {
-            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled }),
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled, reason: reason.trim() }),
         }),
         onSuccess: ({ status }) => {
             update({ ...user, status });
             setConfirming(false);
-            void client.invalidateQueries({ queryKey: ["admin", "users"] });
+            setReason("");
+            void client.invalidateQueries({ queryKey: ["admin"] });
         },
     });
     const suspended = user.status === "DISABLED";
@@ -74,8 +72,9 @@ function AccountReview({ user, back, update }: { user: Account; back: () => void
             {!user.isAdministrator && <div className="usr-action">
                 {confirming ? <>
                     <p>{suspended ? "Restore account access for " : "Suspend account access for "}<strong>{user.email}</strong>?</p>
+                    <label style={{ width: "100%" }}>Reason<textarea className="admin-reason" maxLength={1000} required value={reason} onChange={event => setReason(event.target.value)} /></label>
                     <button type="button" className={suspended ? "button button-primary" : "button button-danger"}
-                        disabled={changeStatus.isPending} onClick={() => changeStatus.mutate(!suspended)}>
+                        disabled={changeStatus.isPending || !reason.trim()} onClick={() => changeStatus.mutate(!suspended)}>
                         {changeStatus.isPending ? "Saving…" : suspended ? "Confirm restore" : "Confirm suspension"}
                     </button>
                     <button type="button" className="button button-secondary" disabled={changeStatus.isPending}
@@ -87,18 +86,10 @@ function AccountReview({ user, back, update }: { user: Account; back: () => void
             </div>}
         </section>
         <section className="cloud-panel usr-panel" aria-labelledby="usr-posts">
-            <div className="usr-heading"><h2 id="usr-posts">Published posts</h2>{posts.data && <span>{posts.data.total.toLocaleString()} total</span>}</div>
-            {!posts.data ? <CloudStatus error={posts.error} retry={() => void posts.refetch()} /> : <>
-                {posts.data.items.length === 0 && <p className="usr-empty">This account has no published posts.</p>}
-                {posts.data.items.map(post => <details className="usr-post" key={post.id}>
-                    <summary><ChevronRight size={16} aria-hidden="true" /><strong>{post.title}</strong><time dateTime={post.createdAt}>{utc(post.createdAt)}</time></summary>
-                    <div className="usr-post-body">
-                        {post.destinationName && <p><strong>Destination</strong> · {post.destinationName}</p>}
-                        <p>{post.content}</p>
-                        {post.tags.length > 0 && <p className="usr-tags">{post.tags.map(tag => "#" + tag).join("  ")}</p>}
-                        {post.imageUrl && <Image src={post.imageUrl} alt={"Photo from " + post.title} width={560} height={360} unoptimized />}
-                    </div>
-                </details>)}
+            <div className="usr-heading"><h2 id="usr-posts">Posts</h2>{posts.data && <span>{posts.data.total.toLocaleString()} total</span>}</div>
+            {posts.error || !posts.data ? <CloudStatus error={posts.error} retry={() => void posts.refetch()} /> : <>
+                {posts.data.items.length === 0 && <p className="usr-empty">This account has no posts.</p>}
+                {posts.data.items.map(post => <PostReview key={post.id} post={post} />)}
                 <Pager data={posts.data} select={setPage} />
             </>}
         </section>
@@ -137,7 +128,7 @@ export default function UsersPage() {
                     {query && <button className="button button-secondary" type="button" onClick={() => { setSearch(""); setQuery(""); setPage(1); }}>Clear</button>}
                 </div>
             </form>
-            {!users.data ? <CloudStatus error={users.error} retry={() => void users.refetch()} /> : <>
+            {users.error || !users.data ? <CloudStatus error={users.error} retry={() => void users.refetch()} /> : <>
                 {users.data.items.length === 0 ? <p className="usr-empty">{query ? "No accounts match this search." : "No accounts yet."}</p> :
                     <div className="cloud-scroll"><table className="cloud-table usr-table"><thead><tr>
                         <th scope="col">Account</th><th scope="col">Status</th><th scope="col">Posts</th>

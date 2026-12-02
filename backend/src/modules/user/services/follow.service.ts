@@ -31,7 +31,7 @@ export async function getAuthor(viewerId: string, authorId: string) {
             followers: { where: { followerId: viewerId }, select: { followerId: true } },
             _count: {
                 select: {
-                    posts: true,
+                    posts: { where: { suspendedAt: null } },
                     followers: { where: { follower: { status: "ACTIVE" } } },
                     following: { where: { author: { status: "ACTIVE" } } },
                 },
