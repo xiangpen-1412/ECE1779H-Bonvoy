@@ -18,19 +18,19 @@
 
 .badge[data-tone="high"], .meter[data-tone="high"] {
     --match-ink: #244e3a;
-    --match-fill: #d9e9dc;
+    --match-fill: #edf4ef;
     --match-ring: #3a7457;
 }
 
 .badge[data-tone="medium"], .meter[data-tone="medium"] {
     --match-ink: #694b25;
-    --match-fill: #f4e6d2;
+    --match-fill: #faf3e8;
     --match-ring: #996e3c;
 }
 
 .badge[data-tone="low"], .meter[data-tone="low"] {
     --match-ink: #803c30;
-    --match-fill: #f4e0d9;
+    --match-fill: #fbefee;
     --match-ring: #a65545;
 }
 
@@ -39,7 +39,7 @@
     gap: 1.15rem;
     margin-block: 1.35rem;
     padding: clamp(1.15rem, 3vw, 2rem);
-    border: 1px solid #c9d4c7;
+    border: 1px solid var(--line);
     border-radius: 14px;
     background: var(--paper-light);
 }
@@ -59,7 +59,7 @@
     padding: 4px;
     border-radius: 50%;
     color: var(--match-ink, var(--forest));
-    background: conic-gradient(var(--match-ring, #8da894) var(--match-score, 100%), var(--sage) 0);
+    background: conic-gradient(var(--match-ring, var(--control-line)) var(--match-score, 100%), var(--sage) 0);
 }
 
 .meter > span {
@@ -68,7 +68,7 @@
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    background: var(--match-fill, #edf0e7);
+    background: var(--match-fill, var(--paper-light));
     font: 600 clamp(1.5rem, 5vw, 2.1rem)/1 var(--serif);
     font-variant-numeric: tabular-nums;
 }
@@ -130,7 +130,7 @@
     gap: .42rem;
     min-height: 42px;
     padding: .44rem .72rem;
-    border: 1px solid #acb9aa;
+    border: 1px solid var(--control-line);
     border-radius: 8px;
     color: var(--forest);
     background: transparent;
@@ -138,9 +138,14 @@
     font-weight: 650;
 }
 
-.ratingButton:hover, .ratingButton[aria-pressed="true"] {
+.ratingButton:hover {
     border-color: var(--forest);
     background: var(--sage);
+}
+.ratingButton[aria-pressed="true"] {
+    border-color: var(--forest);
+    background: var(--forest);
+    color: #fff;
 }
 
 .ratingButton[aria-disabled="true"] {
@@ -155,7 +160,7 @@
     color: var(--forest);
     text-align: start;
     text-decoration: underline;
-    text-decoration-color: #839a86;
+    text-decoration-color: var(--control-line);
     text-underline-offset: .18em;
     font-size: .87rem;
     font-weight: 650;
@@ -205,7 +210,7 @@
     gap: .2rem;
     align-content: start;
     padding: .6rem .75rem;
-    border: 1px solid #acb9aa;
+    border: 1px solid var(--control-line);
     border-radius: 8px;
     background: var(--paper-light);
     color: var(--deep);
@@ -272,7 +277,7 @@
 }
 
 .restaurantCard:hover, .discoveryLink:hover, .destinationRecommendation:hover {
-    border-color: #8ca08f;
+    border-color: var(--control-line);
 }
 
 .restaurantIcon {
