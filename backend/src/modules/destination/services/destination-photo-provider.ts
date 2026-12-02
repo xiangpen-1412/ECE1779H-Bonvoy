@@ -4,6 +4,7 @@ import { AppError } from "../../../common/errors/app-error.js";
 import { geoapifyPlaceIdSchema } from "../../place/schemas/place.schemas.js";
 import { getPlaceDetailsProperties } from "../../place/services/place.service.js";
 import { catalogImages, type DestinationImage } from "./catalog-images.js";
+import verifiedCovers from "./wikidata-covers.json" with { type: "json" };
 
 const commonsEndpoint = "https://commons.wikimedia.org/w/api.php";
 const commonsAgent = "Bonvoy/1.0 (https://github.com/xiangpen-1412/ECE1779H-Bonvoy)";
@@ -83,11 +84,11 @@ const commonsPage = z.object({
     ns: z.literal(6),
     pageid: z.number().int().positive(),
     title: z.string(),
-    coordinates: z.array(z.object({ lat: latitude, lon: longitude, globe: z.literal("earth") })),
+    coordinates: z.array(z.object({ lat: latitude, lon: longitude, globe: z.literal("earth") })).default([]),
     imageinfo: z.tuple([z.object({
         width: z.number().int().min(640),
         height: z.number().int().min(360),
-        mime: z.literal("image/jpeg"),
+        mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
         thumburl: z.string(),
         url: z.string(),
         descriptionurl: z.string(),
@@ -158,23 +159,23 @@ function licenseFor(name: string, url: string) {
     return { license: zero ? "CC0 1.0" : name, licenseUrl: "https://creativecommons.org" + path + "/" };
 }
 
-function parseCandidate(candidate: unknown, place: Coordinates & { radius: number }) {
+function parseCandidate(candidate: unknown, place?: Coordinates & { radius: number }) {
     const parsed = commonsPage.safeParse(candidate);
     if (!parsed.success) return null;
 
     const page = parsed.data;
-    const distance = Math.min(...page.coordinates.map(coordinate => distanceMeters(place, coordinate)));
+    const distance = place ? Math.min(...page.coordinates.map(coordinate => distanceMeters(place, coordinate))) : 0;
     const info = page.imageinfo[0];
-    if (distance > place.radius || info.width / info.height < 1.05 || info.width / info.height > 4) return null;
+    if (place && (distance > place.radius || info.width / info.height < 1.05 || info.width / info.height > 4)) return null;
 
-    const filename = page.title.match(/^File:(.+\.jpe?g)$/iu)?.[1];
+    const filename = page.title.match(/^File:(.+\.(?:jpe?g|png|webp))$/iu)?.[1];
     if (!filename) return null;
 
     const metadata = info.extmetadata;
     const title = plainText(metadata.ObjectName?.value) || filename.replace(/\.[^.]+$/u, "").replaceAll("_", " ");
     const subject = (title + " " + filename + " " + plainText(metadata.ImageDescription?.value)).replaceAll("_", " ");
     const categories = plainText(metadata.Categories?.value).replaceAll("_", " ");
-    if (nonScenery.test(subject + " " + categories) || !scenery.test(subject + " " + categories)) return null;
+    if (place && (nonScenery.test(subject + " " + categories) || !scenery.test(subject + " " + categories))) return null;
     const sceneryScore = (scenery.test(subject) ? 1 : 0) +
         (/\b(?:featured pictures|quality images|historic places)\b/iu.test(categories) ? 1 : 0);
     const author = plainText(metadata.Attribution?.value) || plainText(metadata.Artist?.value);
@@ -221,8 +222,8 @@ const commonsResponse = z.object({
     query: z.object({ pages: z.array(z.unknown()) }).optional(),
 });
 
-async function boundedJson(response: Response) {
-    if (!response.body || Number(response.headers.get("Content-Length")) > maxResponseBytes) {
+async function boundedJson(response: Response, limit: number) {
+    if (!response.body || Number(response.headers.get("Content-Length")) > limit) {
         await response.body?.cancel();
         throw new CommonsUnavailable(null);
     }
@@ -235,7 +236,7 @@ async function boundedJson(response: Response) {
             const chunk = await reader.read();
             if (chunk.done) break;
             bytes += chunk.value.byteLength;
-            if (bytes > maxResponseBytes) {
+            if (bytes > limit) {
                 await reader.cancel();
                 throw new CommonsUnavailable(null);
             }
@@ -247,24 +248,7 @@ async function boundedJson(response: Response) {
     }
 }
 
-async function findCommonsPhoto(place: Coordinates & { radius: number }, request: typeof fetch) {
-    const url = new URL(commonsEndpoint);
-    const center = place.lat.toFixed(5) + "," + place.lon.toFixed(5);
-    url.search = new URLSearchParams({
-        action: "query",
-        format: "json",
-        formatversion: "2",
-        generator: "search",
-        gsrnamespace: "6",
-        gsrlimit: "10",
-        gsrsearch: "nearcoord:" + place.radius + "m," + center + ' filemime:"image/jpeg" filew:>639 fileh:>359',
-        prop: "coordinates|imageinfo",
-        coprimary: "primary",
-        iiprop: "url|mime|size|extmetadata",
-        iiurlwidth: "640",
-        iiextmetadatafilter: "ObjectName|ImageDescription|Categories|Artist|Attribution|LicenseShortName|LicenseUrl|Restrictions",
-        maxlag: "5",
-    }).toString();
+async function fetchJson(url: URL, request: typeof fetch, limit = maxResponseBytes) {
     const response = await request(url, {
         headers: { "User-Agent": commonsAgent },
         signal: AbortSignal.timeout(6000),
@@ -274,16 +258,105 @@ async function findCommonsPhoto(place: Coordinates & { radius: number }, request
         await response.body?.cancel();
         throw new CommonsUnavailable(response.headers.get("Retry-After"));
     }
+    const json = await boundedJson(response, limit);
+    if (json && typeof json === "object" && "error" in json) throw new CommonsUnavailable(response.headers.get("Retry-After"));
+    return json;
+}
 
-    const result = commonsResponse.safeParse(await boundedJson(response));
-    if (!result.success || result.data.error) {
-        throw new CommonsUnavailable(response.headers.get("Retry-After"));
-    }
-    const candidates = (result.data.query?.pages ?? [])
+async function commonsPages(query: Record<string, string>, request: typeof fetch) {
+    const url = new URL(commonsEndpoint);
+    url.search = new URLSearchParams({
+        action: "query",
+        format: "json",
+        formatversion: "2",
+        ...query,
+        prop: "coordinates|imageinfo",
+        coprimary: "primary",
+        iiprop: "url|mime|size|extmetadata",
+        iiurlwidth: "640",
+        iiextmetadatafilter: "ObjectName|ImageDescription|Categories|Artist|Attribution|LicenseShortName|LicenseUrl|Restrictions",
+        maxlag: "5",
+    }).toString();
+    const result = commonsResponse.safeParse(await fetchJson(url, request));
+    if (!result.success) throw new CommonsUnavailable(null);
+    return result.data.query?.pages ?? [];
+}
+
+async function findCommonsPhoto(place: Coordinates & { radius: number }, request: typeof fetch) {
+    const center = place.lat.toFixed(5) + "," + place.lon.toFixed(5);
+    const pages = await commonsPages({
+        generator: "search", gsrnamespace: "6", gsrlimit: "10",
+        gsrsearch: "nearcoord:" + place.radius + "m," + center + ' filemime:"image/jpeg" filew:>639 fileh:>359',
+    }, request);
+    const candidates = pages
         .map(candidate => parseCandidate(candidate, place))
         .filter(candidate => candidate !== null)
         .sort((a, b) => b.sceneryScore - a.sceneryScore || a.distance - b.distance);
     return candidates[0]?.photo ?? null;
+}
+
+const statement = z.object({
+    rank: z.enum(["preferred", "normal", "deprecated"]),
+    mainsnak: z.object({ datavalue: z.object({ value: z.unknown() }).optional() }),
+});
+const entityResult = z.object({ entities: z.record(z.string(), z.object({
+    id: z.string(), claims: z.object({ P18: z.array(statement).optional(), P625: z.array(statement).optional() }),
+})) });
+const earthPoint = z.object({ latitude, longitude, globe: z.literal("http://www.wikidata.org/entity/Q2") });
+const wikidataId = /^Q[1-9]\d{0,13}$/;
+type VerifiedCover = Coordinates & { photo?: DestinationImage["credit"] & { pageId: number } };
+const wikidataCovers = new Map<string, VerifiedCover>(Object.entries(verifiedCovers));
+const fileKey = (name: string) => name.normalize("NFC").replaceAll("_", " ");
+
+function locationMap(id: string, point: Coordinates): DestinationImage {
+    return {
+        id: "wikidata-map-" + id, kind: "map",
+        src: "/destination-location-map?lat=" + point.lat.toFixed(5) + "&lon=" + point.lon.toFixed(5),
+        credit: { title: "Destination location map", author: "Wikidata coordinates",
+            source: "https://www.wikidata.org/wiki/" + id, license: "CC0 1.0",
+            licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/" },
+    };
+}
+
+function bundledWikidataImage(id: string) {
+    const entry = wikidataCovers.get(id);
+    if (!entry) return;
+    const map = locationMap(id, entry);
+    if (!entry.photo) return map;
+    const { pageId, ...credit } = entry.photo;
+    return { id: "commons-" + pageId, src: "/images/destinations/wikidata/" + id + ".webp",
+        credit, changes: "Resized and converted to WebP.", fallback: map };
+}
+
+function rankedValues(statements: z.infer<typeof statement>[] = []) {
+    return [...statements.filter(s => s.rank === "preferred"), ...statements.filter(s => s.rank === "normal")]
+        .map(s => s.mainsnak.datavalue?.value);
+}
+
+export async function findWikidataImage(id: string, request: typeof fetch): Promise<DestinationImage | null> {
+    if (!wikidataId.test(id)) return null;
+    const url = new URL("https://www.wikidata.org/w/api.php");
+    url.search = new URLSearchParams({ action: "wbgetentities", ids: id, props: "claims", format: "json" }).toString();
+    const result = entityResult.safeParse(await fetchJson(url, request, 3 * 1024 * 1024));
+    const entity = result.success ? result.data.entities[id] : undefined;
+    if (!entity || entity.id !== id) return null;
+    const point = rankedValues(entity.claims.P625).map(value => earthPoint.safeParse(value)).find(p => p.success);
+    const map = point?.success ? locationMap(id, { lat: point.data.latitude, lon: point.data.longitude }) : undefined;
+    const files = rankedValues(entity.claims.P18)
+        .filter((v): v is string => typeof v === "string" && v.length <= 250 && !v.includes("|") && /\.(?:jpe?g|png|webp)$/iu.test(v))
+        .slice(0, 4).map(fileKey);
+    if (!files.length) return map ?? null;
+    try {
+        const pages = await commonsPages({ titles: files.map(f => "File:" + f).join("|") }, request);
+        const photos = pages.map(page => parseCandidate(page)?.photo).filter(p => p !== undefined);
+        for (const file of files) {
+            const exact = photos.find(p => fileKey(decodeURIComponent(new URL(p.credit.source).pathname)) === "/wiki/File:" + file);
+            if (exact) return map ? { ...exact, fallback: map } : exact;
+        }
+    } catch (error) {
+        if (!map) throw error;
+    }
+    return map ?? null;
 }
 
 type LookupOptions = {
@@ -299,14 +372,14 @@ export function createDestinationPhotoLookup({
 }: LookupOptions = {}) {
     const cache = new Map<string, { photo: DestinationImage | null; expires: number }>();
     const pending = new Map<string, Promise<DestinationImage | null>>();
-    let retryAt = 0;
+    const retryAt = { geoapify: 0, wikidata: 0 };
 
     async function discover(id: string) {
         try {
             const details = await getPlaceRecord(id);
             const location = publicCoordinates(details, id);
             if (!location) return null;
-            if (now() < retryAt) return undefined;
+            if (now() < retryAt.geoapify) return undefined;
             return findCommonsPhoto(location, request);
         } catch (error) {
             if (error instanceof AppError && error.code === "PLACE_NOT_FOUND") return null;
@@ -315,28 +388,32 @@ export function createDestinationPhotoLookup({
     }
 
     return async (place: CatalogPlace): Promise<DestinationImage | null> => {
-        if (place.provider !== "geoapify") return null;
-        const id = geoapifyPlaceIdSchema.safeParse(place.canonicalPlaceId);
-        if (!id.success) return null;
-        const catalogImage = catalogImages.get(id.data);
+        const provider = place.provider;
+        if (provider !== "geoapify" && provider !== "wikidata") return null;
+        const parsed = geoapifyPlaceIdSchema.safeParse(place.canonicalPlaceId);
+        if (!parsed.success) return null;
+        const id = parsed.data;
+        if (provider === "wikidata" && !wikidataId.test(id)) return null;
+        const catalogImage = provider === "geoapify" ? catalogImages.get(id) : bundledWikidataImage(id);
         if (catalogImage) return catalogImage;
 
-        const cached = cache.get(id.data);
+        const key = provider + ":" + id;
+        const cached = cache.get(key);
         if (cached && cached.expires > now()) return cached.photo;
-        cache.delete(id.data);
+        cache.delete(key);
 
-        const current = pending.get(id.data);
+        const current = pending.get(key);
         if (current) return current;
-        if (retryAt > now() || pending.size >= pendingLimit) return null;
+        if (retryAt[provider] > now() || pending.size >= pendingLimit) return null;
 
-        const lookup = discover(id.data)
+        const lookup = (provider === "wikidata" ? findWikidataImage(id, request) : discover(id))
             .then(photo => {
                 if (photo === undefined) return null;
                 if (cache.size >= cacheLimit) {
                     const oldestKey = cache.keys().next().value;
                     if (oldestKey) cache.delete(oldestKey);
                 }
-                cache.set(id.data, { photo, expires: now() + (photo ? successLifetime : missLifetime) });
+                cache.set(key, { photo, expires: now() + (photo && photo.kind !== "map" ? successLifetime : missLifetime) });
                 return photo;
             })
             .catch((error: unknown) => {
@@ -345,11 +422,11 @@ export function createDestinationPhotoLookup({
                 const suggestedDelay = retry && /^\d+$/u.test(retry) ? Number(retry) * 1000 :
                     retry ? Date.parse(retry) - timestamp : 0;
                 const delay = Math.max(retryDelay, Number.isFinite(suggestedDelay) ? suggestedDelay : 0);
-                retryAt = Math.max(retryAt, timestamp + delay);
+                retryAt[provider] = Math.max(retryAt[provider], timestamp + delay);
                 return null;
             })
-            .finally(() => pending.delete(id.data));
-        pending.set(id.data, lookup);
+            .finally(() => pending.delete(key));
+        pending.set(key, lookup);
         return lookup;
     };
 }
