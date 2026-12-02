@@ -19,6 +19,7 @@ body:has(.cloud-frame) .site-footer { display: none; }
 .cloud-brand, .cloud-nav nav, .cloud-nav nav a, .cloud-signout { display: flex; align-items: center; }
 .cloud-brand { gap: .28rem; white-space: nowrap; font: 400 1.5rem/1 var(--serif); letter-spacing: -.045em; }
 .cloud-brand .wordmark { font-size: 1.55rem; gap: .55rem; color: white; }
+.cloud-brand .wordmark img { filter: invert(1); }
 .cloud-brand .wordmark-period { color: #b6ccba; }
 .cloud-brand img { width: 32px; height: auto; filter: grayscale(1) invert(1) brightness(1.65); mix-blend-mode: screen; }
 .cloud-nav nav { gap: .28rem; }
