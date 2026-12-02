@@ -105,6 +105,9 @@ export function Explorer() {
     });
     const list = result.data?.pages.flatMap(page => page.items) ?? [];
     const matches = useDestinationMatches(viewerId, list.map(place => place.id));
+    const mapFallback = result.isSuccess && !result.isFetching && !result.hasNextPage &&
+        list.length === 0 && q.length >= 2 && /[\p{L}\p{N}]/u.test(q);
+    const clearFiltersHref = exploreHref("", "", storyFilters);
 
     if (!viewerId) return status === "loading" ? <CardsLoading label="Checking your session" /> :
         <Link className="text-link" href={authHref("/login", exploreHref(q, tag, storyFilters))}>Sign in to explore</Link>;
@@ -112,7 +115,7 @@ export function Explorer() {
     return <>
         {showDestinations && <>
             <DestinationFilters key={q + ":" + tag} q={q} tag={tag} storyFilters={storyFilters} />
-            <PlaceExplorer />
+            <PlaceExplorer catalogQuery={q} fallback={mapFallback ? { clearFiltersHref, interestFiltered: Boolean(tag) } : undefined} />
         </>}
         <form key={postQ} className="filters" role="search" aria-label="Find travel stories" action="/explore">
             {q && <input type="hidden" name="q" value={q} />}
@@ -126,7 +129,7 @@ export function Explorer() {
         {showDestinations && <section aria-label="Destination results">
             {result.isPending && <CardsLoading label="Searching destinations" />}
             {result.isError && !result.data && <FailureNotice retry={() => void result.refetch()}>Destinations couldn’t be loaded.</FailureNotice>}
-            {result.isSuccess && list.length === 0 && <div className="empty-panel"><p>No destinations match your search.</p><Link href={exploreHref("", "", storyFilters)} className="text-link">Clear filters</Link></div>}
+            {result.isSuccess && list.length === 0 && !mapFallback && <div className="empty-panel"><p>No destinations match your search.</p><Link href={clearFiltersHref} className="text-link">Clear filters</Link></div>}
             <div className="destination-grid">{list.map(place => <DestinationCard key={place.id} destination={place} taste={matches.get(place.id)} />)}</div>
             {result.isFetchNextPageError && <FailureNotice>Could not load more destinations.</FailureNotice>}
             {result.hasNextPage && <MoreButton busy={result.isFetchingNextPage} action={() => void result.fetchNextPage()} />}
