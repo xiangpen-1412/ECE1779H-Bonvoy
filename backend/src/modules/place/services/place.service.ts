@@ -13,8 +13,12 @@ export const placeSchema = z.object({
     city: z.string().nullish(),
     town: z.string().nullish().catch(undefined),
     village: z.string().nullish().catch(undefined),
+    district: z.string().nullish().catch(undefined),
+    county: z.string().nullish().catch(undefined),
     state: z.string().nullish(),
+    state_code: z.string().nullish().catch(undefined),
     country: z.string().nullish(),
+    country_code: z.string().nullish().catch(undefined),
     categories: z.array(z.string()).nullish().catch(undefined),
     result_type: z.string().nullish().catch(undefined),
     catering: z.object({ cuisine: z.string().nullish() }).nullish().catch(undefined),
@@ -99,11 +103,21 @@ export function toSuggestion(place: z.infer<typeof placeSchema>) {
         .filter((part) => part && part !== name)
         .join(", ");
     const source = place.datasource?.attribution || place.datasource?.sourcename;
+    const city = place.city?.trim() || place.town?.trim() || place.village?.trim() ||
+        place.district?.trim() || place.county?.trim() || null;
+    const countryCode = place.country_code?.trim().toUpperCase();
+    const stateCode = place.state_code?.trim().toUpperCase();
+    const region = (countryCode === "CA" || countryCode === "US") && stateCode && /^[A-Z]{2}$/u.test(stateCode)
+        ? stateCode
+        : place.state?.trim() || null;
 
     return {
         placeId: place.place_id,
         name,
         subtitle,
+        city,
+        region,
+        country: place.country?.trim() || null,
         attribution: source ? `Powered by Geoapify · ${source}` : "Powered by Geoapify",
     };
 }
@@ -176,7 +190,6 @@ export async function getPlaceDetails(placeId: string) {
         ...suggestion,
         canonicalPlaceId: details.place_id,
         placeId,
-        country: details.country ?? null,
         tags: destinationTags(details),
     };
 }

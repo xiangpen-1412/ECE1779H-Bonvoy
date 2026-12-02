@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Search, Utensils } from "lucide-react";
 import { useAuth } from "@/component/auth/auth-provider";
 import { isApiError } from "@/lib/api/api-erros";
+import { PlaceName } from "@/features/travel/place-name";
 import { describeFailure } from "@/features/travel/travel-api";
 import { CardsLoading, FailureNotice, useViewerId } from "@/features/travel/travel-ui";
 import { MatchBadge } from "./match-badge";
@@ -20,7 +21,7 @@ export function RestaurantCard({ item, showReason = false }: { item: TasteItem; 
     return <Link href={restaurantHref(item.id)} className={styles.restaurantCard}>
         <span className={styles.restaurantIcon}><Utensils size={20} aria-hidden="true" /></span>
         <div className={styles.restaurantCopy}>
-            <h3>{item.name}</h3>
+            <h3><PlaceName place={item} /></h3>
             {item.subtitle && <p>{item.subtitle}</p>}
             <MatchBadge item={item} showUnrated />
             {showReason && item.match.reasons[0] && <p className={styles.cardReason}>{item.match.reasons[0]}</p>}
@@ -105,7 +106,7 @@ export function RestaurantDetail({ id }: { id: string }) {
     return <>
         <header className="page-heading">
             <Link className="text-link" href="/restaurants">Explore restaurants</Link>
-            <h1 className="editorial-title">{item.name}</h1>
+            <h1 className="editorial-title"><PlaceName place={item} /></h1>
             {item.subtitle && <p className="lede">{item.subtitle}</p>}
             {item.tags.length > 0 && <ul className="chips" aria-label="Restaurant categories">
                 {item.tags.map(tag => <li key={tag} className="chip">{tag}</li>)}

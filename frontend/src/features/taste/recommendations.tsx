@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUpRight, MapPin } from "lucide-react";
 import { useAuth } from "@/component/auth/auth-provider";
 import { destinationCoverPath, describeFailure } from "@/features/travel/travel-api";
 import { DestinationPhotoCredit, useDestinationPhoto } from "@/features/travel/destination-photo";
+import { PlaceName } from "@/features/travel/place-name";
 import { CardsLoading, FailureNotice, Picture, useViewerId } from "@/features/travel/travel-ui";
 import { MatchBadge } from "./match-badge";
 import { RestaurantCard, TasteSignIn } from "./restaurant-discovery";
@@ -21,7 +22,9 @@ function DestinationRecommendation({ item }: { item: TasteItem }) {
             <Picture src={src} alt="" commons={commons} />
             <div className={styles.destinationRecCopy}>
                 {item.country && <p className="eyebrow">{item.country}</p>}
-                <h3>{item.name}<ArrowUpRight size={17} className={styles.cardArrow} aria-hidden="true" /></h3>
+                <h3><PlaceName place={item} />
+                    <ArrowUpRight size={17} className={styles.cardArrow} aria-hidden="true" />
+                </h3>
                 <MatchBadge item={item} showUnrated />
                 {item.match.reasons[0] && <p className={styles.cardReason}>{item.match.reasons[0]}</p>}
             </div>

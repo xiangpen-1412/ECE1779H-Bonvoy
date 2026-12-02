@@ -222,7 +222,7 @@
     background: var(--sage);
 }
 
-.comparisonOptions span {
+.comparisonOptions button > span {
     color: var(--muted);
     font-size: .81rem;
 }

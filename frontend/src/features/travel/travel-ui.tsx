@@ -9,7 +9,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useAuth } from "@/component/auth/auth-provider";
 import { MatchBadge } from "@/features/taste/match-badge";
 import type { TasteItem } from "@/features/taste/taste-api";
-import { placeLocality } from "./place-locality";
 import { PlaceName } from "./place-name";
 import { DestinationPhotoCredit, useDestinationPhoto, type DestinationPhotoCandidate } from "./destination-photo";
 import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
@@ -86,7 +85,7 @@ export function DestinationCard({ destination, taste, discoverPhoto = false }: {
         <Picture src={src} alt="" commons={commons} />
         <div>
             <p className="eyebrow">{destination.country}</p>
-            <h3><PlaceName name={destination.name} locality={placeLocality(destination)} /></h3>
+            <h3><PlaceName place={destination} /></h3>
             {taste && <MatchBadge item={taste} showUnrated />}
         </div>
     </Link>;

@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PostSharing } from "./post-sharing";
+import { PlaceName } from "./place-name";
 import { PenLine, Trash2 } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/component/auth/auth-provider";
@@ -122,7 +123,7 @@ export function PostDetail({ id }: { id: string }) {
 
     return <article>
         <header className="page-heading">
-            {post.destination && <><Link className="text-link" href={"/destinations/" + post.destination.id}>Explore {post.destination.name}</Link>
+            {post.destination && <><Link className="text-link" href={"/destinations/" + post.destination.id}>Explore <PlaceName place={post.destination} /></Link>
             <p className="eyebrow">{post.destination.country}</p></>}
             <h1 className="editorial-title">{post.title}</h1>
             <div className="post-meta"><PersonAvatar person={post.author} /><Link href={"/authors/" + post.author.id}>{[post.author.firstName, post.author.lastName].filter(Boolean).join(" ") || "Traveler"}</Link><LocalDate value={post.createdAt} /></div>
@@ -138,7 +139,7 @@ export function PostDetail({ id }: { id: string }) {
             <BookmarkButton postId={post.id} />
             {owner && <PostOwnerActions post={post} />}
         </div>
-        {post.destination && <section className="detail-section"><h2 className="section-title">Rate your visit to {post.destination.name}</h2><VisitControl destinationId={post.destination.id} /></section>}
+        {post.destination && <section className="detail-section"><h2 className="section-title">Rate your visit to <PlaceName place={post.destination} /></h2><VisitControl destinationId={post.destination.id} /></section>}
         <PostSharing post={post} />
         <Comments key={viewerId ?? "guest"} id={id} viewerId={viewerId} />
     </article>;

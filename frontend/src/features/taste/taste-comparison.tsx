@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
+import { PlaceName } from "@/features/travel/place-name";
 import { describeFailure } from "@/features/travel/travel-api";
 import { tasteApi, tasteKey, type TasteItem } from "./taste-api";
 import { comparisonQueryOptions } from "./taste-queries";
@@ -36,7 +37,7 @@ export function TasteComparison({ viewerId, item, onSkip, onSave }: {
             ? <div className={styles.comparisonOptions}>
                 {[item, candidate].map(choice => <button key={choice.id} type="button" disabled={preference.isPending}
                     onClick={() => preference.mutate({ otherPlaceId: candidate.id, preferredPlaceId: choice.id })}>
-                    <strong>{choice.name}</strong>
+                    <strong><PlaceName place={choice} /></strong>
                     {choice.subtitle && <span>{choice.subtitle}</span>}
                 </button>)}
             </div>

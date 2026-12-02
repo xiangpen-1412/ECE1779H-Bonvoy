@@ -290,7 +290,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                                 {suggestions?.map((place, index) => <li key={place.placeId} id={suggestionsId + "-" + index}
                                     role="option" aria-selected={index === activeSuggestion}
                                     onMouseDown={event => event.preventDefault()} onClick={() => choosePlace(place)}>
-                                    <PlaceName name={place.name} locality={placeLocality(place)} />
+                                    <PlaceName place={place} />
                                     {place.attribution && <small>{place.attribution}</small>}
                                 </li>)}
                             </ul>}
