@@ -12,6 +12,7 @@ import { isApiError } from "@/lib/api/api-erros";
 import { request } from "@/lib/request/request";
 import { conversationApi, inboxKey, type Conversation, type GroupConversation, type Message, type SendMessage } from "./conversation-api";
 import { useConversationPoll } from "./conversation-poll";
+import { friendsNotInInbox } from "./inbox-friends";
 import { composeMessagePath, groupThreadPath, messagesPath, messageThreadPath } from "./message-paths";
 import { ThreadPane } from "./thread-pane";
 
@@ -22,12 +23,20 @@ function personName(person: Person) {
     return [person.firstName, person.lastName].filter(Boolean).join(" ") || "Traveler";
 }
 
-function FriendList({ accountId, recipientId }: { accountId: string; recipientId: string | null }) {
+function FriendList({ accountId, recipientId, conversations }: {
+    accountId: string;
+    recipientId: string | null;
+    conversations: readonly Conversation[];
+}) {
     const friends = useQuery({
         queryKey: circleKeys.friends(accountId),
         queryFn: ({ signal }) => circleApi.friends(signal),
     });
     const accepted = friends.data?.accepted;
+    const available = accepted && friendsNotInInbox(accepted, conversations);
+
+    // When every friend already has a visible thread, avoid an empty duplicate section.
+    if (accepted?.length && available?.length === 0) return null;
 
     return <section className="mail-friends" aria-labelledby="mail-friends-title">
         <div className="mail-inbox-header"><h2 id="mail-friends-title">Friends</h2></div>
@@ -39,8 +48,8 @@ function FriendList({ accountId, recipientId }: { accountId: string; recipientId
             <p>Your accepted friends will appear here.</p>
             <Link className="text-link" href="/circles">Go to Circles</Link>
         </div>}
-        {accepted && accepted.length > 0 && <ul>
-            {accepted.map(person => <li key={person.id}>
+        {available && available.length > 0 && <ul>
+            {available.map(person => <li key={person.id}>
                 <Link className="conversation-link" href={composeMessagePath(person.id)}
                     aria-current={recipientId === person.id ? "page" : undefined}>
                     <PersonAvatar person={person} />
@@ -150,7 +159,7 @@ function Inbox({ accountId, recipientId }: { accountId: string; recipientId: str
         </ul>
         {inbox.isFetchNextPageError && <FailureNotice>Could not load more conversations.</FailureNotice>}
         {(inbox.hasNextPage || needsNewCursor) && <MoreButton busy={inbox.isFetching} action={() => void loadMore()} />}
-        <FriendList accountId={accountId} recipientId={recipientId} />
+        <FriendList accountId={accountId} recipientId={recipientId} conversations={conversations} />
         <GroupList accountId={accountId} pathname={pathname} />
     </aside>;
 }
