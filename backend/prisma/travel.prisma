@@ -34,6 +34,10 @@ model Post {
     content String   @db.Text
     tags    String[] @default([])
 
+    topicKeys      String[] @default([]) @map("topic_keys")
+    topicVersion   Int      @default(0) @map("topic_version")
+    topicInputHash String?  @map("topic_input_hash") @db.Char(64)
+
     suspendedAt   DateTime? @map("suspended_at") @db.Timestamptz(3)
     suspendedBy   String? @map("suspended_by") @db.Uuid
     suspensionReason String? @map("suspension_reason") @db.VarChar(1000)
@@ -56,6 +60,8 @@ model Post {
     @@index([authorId])
     @@index([destinationId])
     @@index([createdAt, id])
+    @@index([topicKeys], type: Gin)
+    @@index([topicVersion, id])
     @@map("posts")
 }
 

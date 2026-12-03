@@ -1,0 +1,69 @@
+name: Backfill Bonvoy post topics
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Review a dry run before applying its plan
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      plan:
+        description: Approved plan checksum from the dry-run output
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bonvoy-deploy
+  cancel-in-progress: false
+
+jobs:
+  post-topics:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run post topic maintenance in the deployed backend
+        shell: bash
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          OPERATION: ${{ inputs.operation }}
+          EXPECTED_PLAN: ${{ inputs.plan }}
+        run: |
+          set +x
+          set -euo pipefail
+          case "$OPERATION" in
+            dry-run)
+              if [[ -n "$EXPECTED_PLAN" ]]; then exit 2; fi
+              args=(--dry-run --environment production)
+              ;;
+            apply)
+              if [[ ! "$EXPECTED_PLAN" =~ ^[a-f0-9]{64}$ ]]; then exit 2; fi
+              args=(--apply --environment production --expected-plan "$EXPECTED_PLAN")
+              ;;
+            *) exit 2 ;;
+          esac
+
+          umask 077
+          export KUBECONFIG
+          KUBECONFIG=$(mktemp "$RUNNER_TEMP/bonvoy-post-topics.XXXXXX")
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$KUBE_CONFIG" | base64 --decode > "$KUBECONFIG"
+          unset KUBE_CONFIG
+
+          kubectl -n bonvoy rollout status deployment/backend --timeout=90s
+          expected_image="ghcr.io/xiangpen-1412/ece1779h-bonvoy-backend:$GITHUB_SHA"
+          deployed_image=$(kubectl -n bonvoy get deployment/backend -o jsonpath='{.spec.template.spec.containers[?(@.name=="backend")].image}')
+          if [[ "$deployed_image" != "$expected_image" ]]; then
+            echo 'The backend is running a different commit. Dispatch from the deployed main commit.'
+            exit 1
+          fi
+
+          if ! kubectl -n bonvoy auth can-i create pods --subresource=exec --quiet; then
+            echo 'The existing Bonvoy deployment identity cannot run post topic maintenance.'
+            exit 1
+          fi
+          kubectl -n bonvoy exec deployment/backend -c backend -- node scripts/backfill-post-topics.mjs "${args[@]}"

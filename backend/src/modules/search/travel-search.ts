@@ -1,21 +1,25 @@
-const topics = [
+export const topics = [
     {
+        key: "cherry-blossoms",
         aliases: ["sakura", "hanami", "cherry blossoms", "cherry blossom", "樱花", "櫻花", "赏樱", "賞櫻"],
         evidence: ["cherry blossoms", "cherry blossom", "樱花", "櫻花", "赏樱", "賞櫻"],
         tags: ["cherry-blossoms", "cherry-blossom", "樱花", "櫻花"],
     },
     {
+        key: "northern-lights",
         aliases: ["northern lights", "northern light", "aurora borealis", "极光", "極光", "北极光", "北極光"],
         evidence: ["northern lights", "northern light", "aurora borealis", "极光", "極光"],
         tags: ["northern-lights", "aurora-borealis", "北极光", "北極光"],
     },
     {
+        key: "hiking",
         aliases: ["hiking", "hike", "hikes", "hiking trail", "hiking trails", "hiking route", "hiking routes", "徒步", "远足", "遠足"],
         evidence: ["hiking", "hike", "hikes", "mountain trail", "mountain trails", "徒步", "远足", "遠足"],
         tags: ["hiking", "hike", "hikes", "徒步", "远足", "遠足"],
         excludes: /\b(?:closed to (?:hiking|hikers)|(?:(?:hiking|mountain) )?trails? (?:are |is )?closed|(?:hiking|hike|trails?) (?:is |are )?(?:prohibited|banned|planned)|no (?:hikers|hiking) (?:allowed|permitted))\b|(?:徒步|远足|遠足)(?:区|區|路线|路線)?(?:关闭|關閉|禁止|暂停|暫停)|(?:禁止|暂停|暫停)(?:徒步|远足|遠足)/u,
     },
     {
+        key: "autumn-foliage",
         aliases: ["maple leaves", "maple leaf", "maple foliage", "autumn foliage", "fall foliage", "枫叶", "楓葉", "红叶", "紅葉", "赏枫", "賞楓"],
         evidence: ["autumn foliage", "fall foliage", "autumn maple leaves", "red maple leaves", "maple foliage", "秋季红叶", "秋季紅葉", "赏枫", "賞楓"],
         contextualEvidence: { terms: ["maple leaves", "maple leaf", "枫叶", "楓葉", "红叶", "紅葉"],
@@ -126,7 +130,7 @@ function containsPhrase(value: string, term: string) {
 const contradictory = /\b(?:no|not|never|without|unlikely|cannot|elsewhere|rather than|instead|off[ -]limits)\b|n[’']t\b|不会|不會|不能|没有|沒有|看不到|无法|無法|而非|南[极極]光/u;
 const displayOnly = /\b(?:replica|replicas|simulation|simulated|on display|(?:footage|videos?|documentar(?:y|ies)|photographs?) (?:of|showing))\b|(?:模型|影片|影像|仿制|仿製)/u;
 
-function containsTopic(sentence: string, topic: Topic) {
+export function containsTopic(sentence: string, topic: Topic) {
     const words = tokenize(sentence);
     const contextual = topic.contextualEvidence;
     return topic.evidence.some(term => containsPhrase(words, term)) || Boolean(contextual &&
@@ -135,14 +139,18 @@ function containsTopic(sentence: string, topic: Topic) {
 }
 
 export function matchesTravelSearch(plan: TravelSearchPlan, place: Place | null, tags: string[], title: string, summary = "") {
-    if (plan.geography && (!place || ![place.name, place.country, ...(place.subtitle ?? "").split(",")].some(
-        value => value && geographyKey(value) === plan.geography,
-    ))) return false;
+    if (!matchesTravelGeography(plan, place)) return false;
     const sentences = (title + "\n" + summary).split(/[.!?;。！？；\n]+/u).map(normalize);
     if (plan.topic.excludes && sentences.some(sentence => plan.topic.excludes?.test(sentence))) return false;
     const statements = sentences.filter(sentence => containsTopic(sentence, plan.topic));
     if (statements.some(sentence => contradictory.test(sentence) || displayOnly.test(sentence))) return false;
     return statements.length > 0 || tags.some(tag => plan.topic.tags.includes(normalize(tag)));
+}
+
+export function matchesTravelGeography(plan: TravelSearchPlan, place: Place | null) {
+    return !plan.geography || Boolean(place && [place.name, place.country, ...(place.subtitle ?? "").split(",")].some(
+        value => value && geographyKey(value) === plan.geography,
+    ));
 }
 
 export function planTravelSupplement(query: string): TravelSupplementPlan | null {
