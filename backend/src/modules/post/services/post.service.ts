@@ -8,6 +8,7 @@ import {
     resolveDestination,
 } from "../../destination/services/resolve-destination.service.js";
 import { extractPostTags } from "../post-tags.js";
+import { matchesTravelSearch, pageTravelMatches, planTravelSearch, travelSearchCandidateLimit } from "../../search/travel-search.js";
 
 import type {
     PostCreateInput,
@@ -151,18 +152,15 @@ export async function getPosts(input: PostListInput) {
         };
     }
 
+    const listing = {
+        select: postSelect,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    } satisfies Prisma.PostFindManyArgs;
+
     const [posts, total] = await prisma.$transaction([
         prisma.post.findMany({
+            ...listing,
             where,
-            select: postSelect,
-            orderBy: [
-                {
-                    createdAt: "desc",
-                },
-                {
-                    id: "desc",
-                },
-            ],
             skip: (input.page - 1) * input.pageSize,
             take: input.pageSize,
         }),
@@ -172,6 +170,22 @@ export async function getPosts(input: PostListInput) {
     ], {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
+
+    const fallback = total === 0 && input.q ? planTravelSearch(input.q) : null;
+    if (fallback) {
+        const candidates = await prisma.post.findMany({
+            ...listing,
+            where: { ...where, OR: [
+                { tags: { hasSome: fallback.topic.tags } },
+                ...fallback.topic.evidence.map(term => ({ title: { contains: term, mode: Prisma.QueryMode.insensitive } })),
+            ] },
+            take: travelSearchCandidateLimit,
+        });
+        // Expanded results require a topic in the story's title or tags.
+        const matches = candidates.filter(post => matchesTravelSearch(fallback, post.destination, post.tags, post.title));
+        const page = pageTravelMatches(matches, input.page, input.pageSize);
+        return { ...page, items: page.items.map(toPostListItem) };
+    }
 
     const items = posts.map(toPostListItem);
 

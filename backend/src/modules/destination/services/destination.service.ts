@@ -3,6 +3,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
 import { randomInt } from "node:crypto";
 import { getPostImageUrl } from "../../post/services/post-image.service.js";
+import { matchesTravelSearch, pageTravelMatches, planTravelSearch, travelSearchCandidateLimit } from "../../search/travel-search.js";
 
 import type { DestinationListInput } from "../schemas/destination.schemas.js";
 import { createDestinationPhotoLookup } from "./destination-photo-provider.js";
@@ -79,27 +80,24 @@ export async function getDestinations(input: DestinationListInput) {
         };
     }
 
+    const listing = {
+        select: {
+            id: true,
+            slug: true,
+            name: true,
+            country: true,
+            summary: true,
+            subtitle: true,
+            attribution: true,
+            tags: true,
+        },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+    } satisfies Prisma.DestinationFindManyArgs;
+
     const [items, total] = await prisma.$transaction([
         prisma.destination.findMany({
+            ...listing,
             where,
-            select: {
-                id: true,
-                slug: true,
-                name: true,
-                country: true,
-                summary: true,
-                subtitle: true,
-                attribution: true,
-                tags: true,
-            },
-            orderBy: [
-                {
-                    name: "asc",
-                },
-                {
-                    id: "asc",
-                },
-            ],
             skip: (input.page - 1) * input.pageSize,
             take: input.pageSize,
         }),
@@ -109,6 +107,23 @@ export async function getDestinations(input: DestinationListInput) {
     ], {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
+
+    const fallback = total === 0 && input.q ? planTravelSearch(input.q) : null;
+    if (fallback) {
+        const candidates = await prisma.destination.findMany({
+            ...listing,
+            where: { ...where, OR: [
+                { tags: { hasSome: fallback.topic.tags } },
+                ...fallback.topic.evidence.flatMap(term => [
+                    { name: { contains: term, mode: Prisma.QueryMode.insensitive } },
+                    { summary: { contains: term, mode: Prisma.QueryMode.insensitive } },
+                ]),
+            ] },
+            take: travelSearchCandidateLimit,
+        });
+        const matches = candidates.filter(place => matchesTravelSearch(fallback, place, place.tags, place.name, place.summary ?? ""));
+        return pageTravelMatches(matches, input.page, input.pageSize);
+    }
 
     return {
         items,
