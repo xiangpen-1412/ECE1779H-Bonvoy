@@ -106,6 +106,7 @@ export function Explorer() {
     });
     const list = result.data?.pages.flatMap(page => page.items) ?? [];
     const useMapFallback = result.isSuccess && !result.isFetching && !result.hasNextPage && list.length === 0;
+    const suggestedQuery = result.data?.pages[0]?.suggestedQuery;
     const matches = useDestinationMatches(viewerId, list.map(place => place.id));
     const clearFiltersHref = exploreHref("", "", storyFilters);
 
@@ -125,7 +126,8 @@ export function Explorer() {
             {result.isFetchNextPageError && <FailureNotice>Could not load more destinations.</FailureNotice>}
             {result.hasNextPage && <MoreButton busy={result.isFetchingNextPage} action={() => void result.fetchNextPage()} />}
         </section>
-        {useMapFallback && <PlaceExplorer key={q} query={q} interestFiltered={Boolean(tag)} />}
+        {useMapFallback && <PlaceExplorer key={q} query={q} interestFiltered={Boolean(tag)} suggestion={suggestedQuery
+            ? { query: suggestedQuery, href: exploreHref(suggestedQuery, tag, storyFilters) } : undefined} />}
         {showStories && <section className="detail-section" aria-labelledby="explore-stories-title">
             <div className="section-heading">
                 <h2 className="section-title" id="explore-stories-title">{postTag ? "Stories tagged #" + postTag : "Travel stories"}</h2>

@@ -63,8 +63,12 @@ function pageModel<A, B>(page: ApiPage<A>, map: (item: A) => B): Page<B> {
 }
 
 export const travelApi = {
-    destinations: async ({ q, tag, ...options }: Pagination & { q?: string; tag?: string }, signal?: AbortSignal) =>
-        pageModel(await request<ApiPage<ApiDestination>>(withQuery("/api/destinations", { ...pagination(options), q, tag }), { signal }), destinationModel),
+    destinations: async ({ q, tag, ...options }: Pagination & { q?: string; tag?: string }, signal?: AbortSignal) => {
+        const page = await request<ApiPage<ApiDestination> & { suggestedQuery?: string }>(
+            withQuery("/api/destinations", { ...pagination(options), q, tag }), { signal },
+        );
+        return { ...pageModel(page, destinationModel), suggestedQuery: page.suggestedQuery };
+    },
     destination: async (id: string, signal?: AbortSignal) => destinationModel(await request<ApiDestination>(destPath(id), { signal })),
     destinationPhoto: async (id: string, signal?: AbortSignal) =>
         (await request<{ photo: DestinationImage | null }>(destPath(id) + "/photo", { signal })).photo,

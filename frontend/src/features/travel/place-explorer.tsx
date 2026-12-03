@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { travelApi, describeFailure, type PlaceSuggestion } from "./travel-api";
@@ -8,9 +9,10 @@ import { FailureNotice, useViewerId } from "./travel-ui";
 import { PlaceName } from "./place-name";
 import { groupMapSuggestions, mapPlaceLocality } from "./map-place-suggestions";
 
-export function PlaceExplorer({ query, interestFiltered }: {
+export function PlaceExplorer({ query, interestFiltered, suggestion }: {
     query: string;
     interestFiltered: boolean;
+    suggestion?: { query: string; href: string };
 }) {
     const [rating, setRating] = useState("");
     const viewerId = useViewerId();
@@ -65,6 +67,7 @@ export function PlaceExplorer({ query, interestFiltered }: {
                 {renderSuggestions(alternatives, alternativesLabel)}
             </details>}
         </>}
+        {suggestion && <p><Link className="text-link" href={suggestion.href}>Search for {suggestion.query}</Link></p>}
         {visit.isError && <FailureNotice>{describeFailure(visit.error, "Could not record this visit.")}</FailureNotice>}
     </section>;
 }
