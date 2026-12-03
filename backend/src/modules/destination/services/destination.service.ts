@@ -3,7 +3,10 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
 import { randomInt } from "node:crypto";
 import { getPostImageUrl } from "../../post/services/post-image.service.js";
-import { matchesTravelSearch, pageTravelMatches, planTravelSearch, travelSearchCandidateLimit } from "../../search/travel-search.js";
+import {
+    matchesTravelSupplement, planTravelSupplement, suggestTravelQuery, supplementTravelPage,
+    travelSearchCandidateLimit, travelSupplementEvidence, travelTagVariants,
+} from "../../search/travel-search.js";
 
 import type { DestinationListInput } from "../schemas/destination.schemas.js";
 import { createDestinationPhotoLookup } from "./destination-photo-provider.js";
@@ -94,43 +97,34 @@ export async function getDestinations(input: DestinationListInput) {
         orderBy: [{ name: "asc" }, { id: "asc" }],
     } satisfies Prisma.DestinationFindManyArgs;
 
-    const [items, total] = await prisma.$transaction([
-        prisma.destination.findMany({
-            ...listing,
-            where,
-            skip: (input.page - 1) * input.pageSize,
-            take: input.pageSize,
-        }),
-        prisma.destination.count({
-            where,
-        }),
-    ], {
-        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-    });
+    const plan = input.q ? planTravelSupplement(input.q) : null;
+    const result = await prisma.$transaction(async tx => {
+        const [items, total] = await Promise.all([
+            tx.destination.findMany({ ...listing, where, skip: (input.page - 1) * input.pageSize, take: input.pageSize }),
+            tx.destination.count({ where }),
+        ]);
+        const native = { items, total, page: input.page, pageSize: input.pageSize };
+        if (!plan) return native;
 
-    const fallback = total === 0 && input.q ? planTravelSearch(input.q) : null;
-    if (fallback) {
-        const candidates = await prisma.destination.findMany({
-            ...listing,
-            where: { ...where, OR: [
-                { tags: { hasSome: fallback.topic.tags } },
-                ...fallback.topic.evidence.flatMap(term => [
-                    { name: { contains: term, mode: Prisma.QueryMode.insensitive } },
-                    { summary: { contains: term, mode: Prisma.QueryMode.insensitive } },
-                ]),
-            ] },
-            take: travelSearchCandidateLimit,
+        const { terms, tags } = travelSupplementEvidence(plan);
+        const supplemental: Prisma.DestinationWhereInput = { ...where,
+            ...(input.tag && plan.append ? { tags: { hasSome: travelTagVariants([input.tag]) } } : {}), OR: [
+            { tags: { hasSome: tags } },
+            ...terms.flatMap(term => {
+                const contains = { contains: term, mode: Prisma.QueryMode.insensitive };
+                return [{ name: contains }, { summary: contains }, { subtitle: contains }, { country: contains }];
+            }),
+        ] };
+        return supplementTravelPage(native, {
+            append: plan.append,
+            candidates: cursor => tx.destination.findMany({ ...listing, where: supplemental,
+                take: travelSearchCandidateLimit, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
+            nativeIds: ids => tx.destination.findMany({ where: { ...where, id: { in: ids } }, select: { id: true } }),
+            matches: place => matchesTravelSupplement(plan, place, place.tags, place.name, place.summary ?? "", "destination"),
         });
-        const matches = candidates.filter(place => matchesTravelSearch(fallback, place, place.tags, place.name, place.summary ?? ""));
-        return pageTravelMatches(matches, input.page, input.pageSize);
-    }
-
-    return {
-        items,
-        page: input.page,
-        pageSize: input.pageSize,
-        total,
-    };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    const suggestedQuery = result.total === 0 && input.q && !input.tag ? suggestTravelQuery(input.q) : undefined;
+    return suggestedQuery ? { ...result, suggestedQuery } : result;
 }
 
 export async function getDestination(destinationId: string) {

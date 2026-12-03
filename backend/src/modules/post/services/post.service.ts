@@ -8,7 +8,10 @@ import {
     resolveDestination,
 } from "../../destination/services/resolve-destination.service.js";
 import { extractPostTags } from "../post-tags.js";
-import { matchesTravelSearch, pageTravelMatches, planTravelSearch, travelSearchCandidateLimit } from "../../search/travel-search.js";
+import {
+    matchesTravelSupplement, planTravelSupplement, supplementTravelPage, travelSearchCandidateLimit, travelSupplementEvidence,
+    travelTagVariants,
+} from "../../search/travel-search.js";
 
 import type {
     PostCreateInput,
@@ -157,44 +160,33 @@ export async function getPosts(input: PostListInput) {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     } satisfies Prisma.PostFindManyArgs;
 
-    const [posts, total] = await prisma.$transaction([
-        prisma.post.findMany({
-            ...listing,
-            where,
-            skip: (input.page - 1) * input.pageSize,
-            take: input.pageSize,
-        }),
-        prisma.post.count({
-            where,
-        }),
-    ], {
-        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-    });
+    const plan = input.q ? planTravelSupplement(input.q) : null;
+    const result = await prisma.$transaction(async tx => {
+        const [items, total] = await Promise.all([
+            tx.post.findMany({ ...listing, where, skip: (input.page - 1) * input.pageSize, take: input.pageSize }),
+            tx.post.count({ where }),
+        ]);
+        const native = { items, total, page: input.page, pageSize: input.pageSize };
+        if (!plan) return native;
 
-    const fallback = total === 0 && input.q ? planTravelSearch(input.q) : null;
-    if (fallback) {
-        const candidates = await prisma.post.findMany({
-            ...listing,
-            where: { ...where, OR: [
-                { tags: { hasSome: fallback.topic.tags } },
-                ...fallback.topic.evidence.map(term => ({ title: { contains: term, mode: Prisma.QueryMode.insensitive } })),
-            ] },
-            take: travelSearchCandidateLimit,
+        const { terms, tags } = travelSupplementEvidence(plan);
+        const supplemental: Prisma.PostWhereInput = { ...where,
+            ...(input.tag && plan.append ? { tags: { hasSome: travelTagVariants([input.tag]) } } : {}), OR: [
+            { tags: { hasSome: tags } },
+            ...terms.flatMap(term => {
+                const contains = { contains: term, mode: Prisma.QueryMode.insensitive };
+                return plan.append ? [{ title: contains }, { content: contains }] : [{ title: contains }];
+            }),
+        ] };
+        return supplementTravelPage(native, {
+            append: plan.append,
+            candidates: cursor => tx.post.findMany({ ...listing, where: supplemental,
+                take: travelSearchCandidateLimit, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
+            nativeIds: ids => tx.post.findMany({ where: { ...where, id: { in: ids } }, select: { id: true } }),
+            matches: post => matchesTravelSupplement(plan, post.destination, post.tags, post.title, post.content, "story"),
         });
-        // Expanded results require a topic in the story's title or tags.
-        const matches = candidates.filter(post => matchesTravelSearch(fallback, post.destination, post.tags, post.title));
-        const page = pageTravelMatches(matches, input.page, input.pageSize);
-        return { ...page, items: page.items.map(toPostListItem) };
-    }
-
-    const items = posts.map(toPostListItem);
-
-    return {
-        items,
-        page: input.page,
-        pageSize: input.pageSize,
-        total,
-    };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { ...result, items: result.items.map(toPostListItem) };
 }
 
 export async function getPost(postId: string) {

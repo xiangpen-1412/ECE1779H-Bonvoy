@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesTravelSearch, pageTravelMatches, planTravelSearch } from "../src/modules/search/travel-search.ts";
+import {
+    matchesTravelSearch, matchesTravelSupplement, pageTravelMatches, planTravelSearch, planTravelSupplement,
+    suggestTravelQuery, supplementTravelPage, travelSearchCandidateLimit, travelSupplementEvidence,
+} from "../src/modules/search/travel-search.ts";
 
 const tromsø = { name: "Tromsø", country: "Norway", subtitle: "Tromsø, Troms, Norway" };
 const rovaniemi = { name: "Rovaniemi", country: "Finland", subtitle: "Rovaniemi, Lapland, Finland" };
@@ -54,4 +57,82 @@ test("result pagination preserves the exact order and count", () => {
     const items = ["first", "second", "third"];
     assert.deepEqual(pageTravelMatches(items, 2, 2), { items: ["third"], page: 2, pageSize: 2, total: 3 });
     assert.deepEqual(pageTravelMatches(items, 3, 2), { items: [], page: 3, pageSize: 2, total: 3 });
+});
+
+test("supplements use locality, bounded story descriptions, plurals and only supported topic evidence", () => {
+    const match = (q, title, summary = "", tags = [], kind = "destination") => {
+        return matchesTravelSupplement(planTravelSupplement(q), kyoto, tags, title, summary, kind);
+    };
+    assert.equal(match("river walks", "Riverside", "A river walk along the banks."), false);
+    assert.ok(match("river trails", "Riverside", "A river-trail along the banks."));
+    assert.ok(match("Kyoto", "Philosopher’s Path"));
+    assert.equal(match("Kyoto", "No local evidence", "", [], "story"), false);
+    assert.ok(match("hiking", "Mountain footpath", "", ["hiking"]));
+    assert.ok(match("hiking", "Mountain footpath", "", ["Hiking"]));
+    assert.ok(travelSupplementEvidence(planTravelSupplement("hiking")).tags.includes("Hiking"));
+    assert.ok(match("徒步", "Ridge loop", "Follow the mountain trail."));
+    assert.equal(match("hiking", "Ridge loop", "No mountain trails here.", ["hiking"]), false);
+    for (const closed of ["The hiking trails are closed.", "Closed to hikers.", "Hiking is planned next year.", "徒步路线关闭。", "暂停徒步。",
+        "This mountain trail is off limits.", "A mountain trail replica is on display."]) {
+        assert.equal(match("hiking", "Ridge loop", closed, ["hiking"]), false, closed);
+    }
+    assert.equal(match("Sakura", "Museum displays footage of cherry blossoms abroad", "", [], "story"), false);
+    assert.ok(match("maple leaves", "Autumn on the river", "Maple leaves turn red in autumn."));
+    assert.ok(match("枫叶", "Autumn on the river", "The park has fall foliage."));
+    assert.equal(match("maple leaves", "City park", "Summer lawns and green trees."), false);
+    assert.equal(match("maple leaves", "Canada flag history", "The maple leaf is a symbol.", [], "story"), false);
+    assert.ok(match("maple leaves", "Autumn on the river", "Visitors see autumn foliage.", [], "story"));
+    assert.equal(match("maple leaves", "Autumn on the river", "Background. ".repeat(50) + "Autumn foliage.", [], "story"), false);
+    assert.equal(match("maple leaves in Norway", "Autumn on the river", "Visitors see red maple leaves."), false);
+});
+
+test("typo suggestion preserves exact query and leaves its place results untouched", () => {
+    assert.equal(suggestTravelQuery(" SAKULA "), "Sakura");
+    assert.equal(planTravelSearch("sakula"), null);
+    for (const query of ["sakura", "sakula Nigeria", "Sakula, Nigeria", "Sakula City", "Northern Night", "northen light", "Aulora", "xyzzy"]) {
+        assert.equal(suggestTravelQuery(query), undefined, query);
+    }
+    assert.equal(planTravelSupplement("Sakula, Nigeria"), null);
+    assert.equal(planTravelSupplement("keywords in unknown region"), null);
+    assert.equal(planTravelSupplement("the"), null);
+    assert.deepEqual(travelSupplementEvidence(planTravelSupplement("new york")).terms, ["york"]);
+});
+
+test("long lexicon typo requires one edit in the final descriptive token and full corrected phrase", () => {
+    const match = (query, title) => matchesTravelSupplement(planTravelSupplement(query), kyoto, [], title, "", "destination");
+    assert.equal(match("history musuems", "History Museums Walking Tour"), true);
+    assert.equal(match("river brdiges", "River Bridges and Accessible Routes"), true);
+    assert.equal(match("river brdiges", "Coastal Bridges in Norway"), false);
+    assert.equal(match("river brdiges", "River walks with bridges"), false);
+    assert.equal(match("rivre brdiges", "River Bridges and Accessible Routes"), false);
+    assert.equal(match("history musxums", "History Museums Walking Tour"), false);
+    assert.equal(match("musuems", "History Museums Walking Tour"), false);
+    assert.equal(planTravelSupplement("history musuems in Norway"), null);
+});
+
+test("native prefix and totals survive pages across the union boundary and full scans", async () => {
+    const native = ["native-c", "dupe-a", "native-b"].map(id => ({ id }));
+    const candidates = [{ id: "dupe-a" }, ...Array.from({ length: 212 }, (_, index) => ({ id: `supplement-${index}` }))];
+    const listing = {
+        append: true,
+        candidates: async cursor => {
+            const start = cursor ? candidates.findIndex(item => item.id === cursor) + 1 : 0;
+            return candidates.slice(start, start + travelSearchCandidateLimit);
+        },
+        nativeIds: async ids => native.filter(row => ids.includes(row.id)),
+        matches: row => row.id !== "supplement-200",
+    };
+    for (const [page, expected] of [
+        [1, ["native-c", "dupe-a"]], [2, ["native-b", "supplement-0"]], [3, ["supplement-1", "supplement-2"]],
+        [102, ["supplement-199", "supplement-201"]], [108, []],
+    ]) {
+        const base = { items: native.slice((page - 1) * 2, page * 2), total: native.length, page, pageSize: 2 };
+        const result = await supplementTravelPage(base, listing);
+        assert.deepEqual(result.items.map(row => row.id), expected, String(page));
+        assert.equal(result.total, 214);
+    }
+    const base = { items: [], total: native.length, page: 4, pageSize: 2 };
+    const result = await supplementTravelPage(base, { ...listing, append: false,
+        candidates: async () => { throw Error("A native hit suppresses existing typo fallback even on empty later pages"); } });
+    assert.equal(result, base);
 });
