@@ -10,7 +10,10 @@ export function useVisiblePlacePhoto<T extends HTMLElement>() {
     const [visible, setVisible] = useState(false);
     useEffect(() => {
         if (visible || !ref.current) return;
-        if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+        if (typeof IntersectionObserver === "undefined") {
+            const fallback = window.setTimeout(() => setVisible(true), 0);
+            return () => window.clearTimeout(fallback);
+        }
         const observer = new IntersectionObserver(entries => {
             if (entries.some(entry => entry.isIntersecting)) {
                 setVisible(true);
