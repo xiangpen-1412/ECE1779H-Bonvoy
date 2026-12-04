@@ -13,7 +13,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { isApiError } from "@/lib/api/api-erros";
 import { travelApi } from "./travel-api";
-import { DestinationPhotoCredit, useDestinationPhoto } from "./destination-photo";
+import { DestinationPhotoCredit, useDestinationCover } from "./destination-photo";
 import { PlaceName } from "./place-name";
 import { CardsLoading, DestinationCard, FailureNotice, MoreButton, Picture, PostFeed, useViewerId } from "./travel-ui";
 
@@ -146,7 +146,7 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
         enabled: Boolean(viewerId),
         queryFn: ({ signal }) => travelApi.destination(id, signal),
     });
-    const photo = useDestinationPhoto(result.data?.id, result.data?.coverImagePath ?? null);
+    const photo = useDestinationCover(result.data?.id, result.data?.coverImagePath ?? null);
 
     if (!viewerId && status !== "loading") return <Link className="text-link" href={"/login?redirect=" + encodeURIComponent("/destinations/" + id)}>Sign in to see this destination</Link>;
     if (result.isPending) return <CardsLoading count={1} label="Loading destination" />;
@@ -161,7 +161,7 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
             <p className="eyebrow">{destination.country}</p>
             <h1 className="editorial-title"><PlaceName place={destination} /></h1>
         </header>
-        <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" commons={photo.commons} />
+        <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" commons={photo.commons} onError={photo.onError} />
         <DestinationPhotoCredit photo={photo.online} />
         {destination.subtitle && <p className="lede">{destination.subtitle}</p>}
         {destination.attribution && <small>{destination.attribution}</small>}

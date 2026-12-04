@@ -5,9 +5,25 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { travelApi, describeFailure, type PlaceSuggestion } from "./travel-api";
-import { FailureNotice, useViewerId } from "./travel-ui";
+import { FailureNotice, Picture, useViewerId } from "./travel-ui";
+import { DestinationPhotoCredit, useMapPlacePhoto, useVisiblePlacePhoto } from "./destination-photo";
 import { PlaceName } from "./place-name";
 import { groupMapSuggestions, mapPlaceLocality } from "./map-place-suggestions";
+
+function MapPlaceDetails({ place }: { place: PlaceSuggestion }) {
+    const { ref, visible } = useVisiblePlacePhoto<HTMLDivElement>();
+    const { commons, online } = useMapPlacePhoto(visible ? place.placeId : undefined);
+    return <>
+        <div ref={ref} className="map-place-cover">
+            <Picture className="map-place-picture" src={null} alt={"Scenery near " + place.name} commons={commons} sizes="112px" />
+        </div>
+        <div className="comment-copy">
+            <strong><PlaceName name={place.name} locality={mapPlaceLocality(place)} /></strong>
+            <small>{place.attribution}</small>
+            <DestinationPhotoCredit photo={online} />
+        </div>
+    </>;
+}
 
 export function PlaceExplorer({ query, interestFiltered, suggestion }: {
     query: string;
@@ -39,7 +55,7 @@ export function PlaceExplorer({ query, interestFiltered, suggestion }: {
     function renderSuggestions(items: PlaceSuggestion[], label: string) {
         return <ul className="comment-list" aria-label={label}>
             {items.map(place => <li className="comment-line place-result" key={place.placeId}>
-                <div className="comment-copy"><strong><PlaceName name={place.name} locality={mapPlaceLocality(place)} /></strong><small>{place.attribution}</small></div>
+                <MapPlaceDetails place={place} />
                 <button className="button button-secondary" type="button" disabled={visit.isPending} onClick={() => visit.mutate(place.placeId)}>
                     {visit.isPending && visit.variables === place.placeId ? "Recording…" : "Mark visited"}
                 </button>

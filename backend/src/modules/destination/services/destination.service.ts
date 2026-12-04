@@ -9,9 +9,7 @@ import {
 } from "../../search/travel-search.js";
 
 import type { DestinationListInput } from "../schemas/destination.schemas.js";
-import { createDestinationPhotoLookup } from "./destination-photo-provider.js";
-
-const lookupDestinationPhoto = createDestinationPhotoLookup();
+import { lookupDestinationPhoto } from "./destination-photo-provider.js";
 
 export async function getDestinationPreview(destinationId: string) {
     const postId = await prisma.$transaction(async tx => {

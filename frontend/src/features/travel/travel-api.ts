@@ -74,6 +74,8 @@ export const travelApi = {
         (await request<{ photo: DestinationImage | null }>(destPath(id) + "/photo", { signal })).photo,
     destinationPreview: async (id: string, signal?: AbortSignal) =>
         (await request<{ preview: { postId: string; url: string; expiresAt: string } | null }>(destPath(id) + "/preview", { signal })).preview,
+    mapPlacePhoto: async (id: string, signal?: AbortSignal) =>
+        (await request<{ photo: DestinationImage | null }>("/api/places/" + encodeURIComponent(id) + "/photo", { signal })).photo,
     places: (q: string, signal?: AbortSignal) =>
         request<{ items: PlaceSuggestion[] }>(withQuery("/api/places/search", { q }), { signal }),
     posts: async ({ destinationId, authorId, q, tag, ...options }: Pagination & { destinationId?: string; authorId?: string; q?: string; tag?: string }, signal?: AbortSignal) =>

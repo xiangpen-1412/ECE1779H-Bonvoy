@@ -145,7 +145,10 @@ test("uses canonical public coordinates to distinguish same-name towns and retur
         'nearcoord:2500m,39.79800,-89.64400 filemime:"image/jpeg" filew:>639 fileh:>359',
         'nearcoord:2500m,42.10150,-72.58980 filemime:"image/jpeg" filew:>639 fileh:>359',
     ]);
-    assert.deepEqual(first, {
+    assert.equal(first?.fallback?.kind, "map");
+    assert.match(first?.fallback?.src ?? "", /lat=39\.79800&lon=-89\.64400/u);
+    const { fallback, ...firstPhoto } = first;
+    assert.deepEqual(firstPhoto, {
         id: "commons-11",
         src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Springfield_IL.jpg/960px-Springfield_IL.jpg",
         credit: {
@@ -158,6 +161,7 @@ test("uses canonical public coordinates to distinguish same-name towns and retur
         },
     });
     assert.equal(second?.id, "commons-12");
+    assert.match(second?.fallback?.src ?? "", /lat=42\.10150&lon=-72\.58980/u);
 });
 
 test("keeps catalog rows without public evidence and private provider locations out of Commons", async () => {
@@ -208,7 +212,9 @@ test("rejects mismatched licenses and ineligible URLs for nearby photos", async 
             return Response.json({ query: { pages: [thumbnail, source, license] } });
         },
     });
-    assert.equal(await lookup(illinois), null);
+    const image = await lookup(illinois);
+    assert.equal(image?.kind, "map");
+    assert.match(image?.src ?? "", /^\/destination-location-map\?/u);
 });
 
 test("coalesces concurrent requests, honors provider backoff and caches successful metadata", async () => {
@@ -251,4 +257,15 @@ test("discovers photos across a full page of cold recommendations", async () => 
     }));
     const photos = await Promise.all(destinations.map(lookup));
     assert.ok(photos.every(photo => photo?.id === "commons-11"));
+});
+
+test("a new public map place without a Commons photo receives its own labeled map", async () => {
+    const lookup = createDestinationPhotoLookup({
+        getPlaceRecord: async id => ({ place_id: id, result_type: "city", ...springfieldIllinois }),
+        fetch: async () => Response.json({ query: { pages: [] } }),
+    });
+    const image = await lookup(illinois);
+    assert.equal(image?.kind, "map");
+    assert.equal(image?.credit.title, "Destination location map");
+    assert.match(image?.src ?? "", /lat=39\.79800&lon=-89\.64400/u);
 });

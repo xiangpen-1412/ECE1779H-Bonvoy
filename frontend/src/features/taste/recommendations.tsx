@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/component/auth/auth-provider";
 import { destinationCoverPath, describeFailure } from "@/features/travel/travel-api";
-import { DestinationPhotoCredit, useDestinationPhoto } from "@/features/travel/destination-photo";
+import { DestinationPhotoCredit, useDestinationCover, useVisiblePlacePhoto } from "@/features/travel/destination-photo";
 import { PlaceName } from "@/features/travel/place-name";
 import { CardsLoading, FailureNotice, Picture, useViewerId } from "@/features/travel/travel-ui";
 import { MatchBadge } from "./match-badge";
@@ -15,10 +15,11 @@ import { tasteApi, tasteKey, type TasteItem } from "./taste-api";
 import styles from "./taste.module.css";
 
 function DestinationRecommendation({ item }: { item: TasteItem }) {
-    const { online, src, commons } = useDestinationPhoto(item.id, destinationCoverPath(item.slug ?? ""));
-    return <article className={styles.destinationRecommendation}>
+    const { ref, visible } = useVisiblePlacePhoto<HTMLElement>();
+    const { online, src, commons, onError } = useDestinationCover(visible ? item.id : undefined, destinationCoverPath(item.slug ?? ""));
+    return <article ref={ref} className={styles.destinationRecommendation}>
         <Link className={styles.destinationRecLink} href={"/destinations/" + encodeURIComponent(item.id)}>
-            <Picture src={src} alt="" commons={commons} />
+            <Picture src={src} alt="" commons={commons} onError={onError} />
             <div className={styles.destinationRecCopy}>
                 {item.country && <p className="eyebrow">{item.country}</p>}
                 <h3><PlaceName place={item} />

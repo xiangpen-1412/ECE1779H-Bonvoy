@@ -318,6 +318,16 @@ function locationMap(id: string, point: Coordinates): DestinationImage {
     };
 }
 
+function geoapifyLocationMap(id: string, point: Coordinates): DestinationImage {
+    return {
+        id: "geoapify-map-" + id, kind: "map",
+        src: "/destination-location-map?lat=" + point.lat.toFixed(5) + "&lon=" + point.lon.toFixed(5),
+        credit: { title: "Destination location map", author: "Natural Earth · Geoapify location",
+            source: "https://www.naturalearthdata.com/about/terms-of-use/",
+            license: "Public domain (map boundaries)", licenseUrl: "https://www.naturalearthdata.com/about/terms-of-use/" },
+    };
+}
+
 function bundledWikidataImage(id: string) {
     const entry = wikidataCovers.get(id);
     if (!entry) return;
@@ -380,7 +390,9 @@ export function createDestinationPhotoLookup({
             const location = publicCoordinates(details, id);
             if (!location) return null;
             if (now() < retryAt.geoapify) return undefined;
-            return findCommonsPhoto(location, request);
+            const fallback = geoapifyLocationMap(id, location);
+            const photo = await findCommonsPhoto(location, request);
+            return photo ? { ...photo, fallback } : fallback;
         } catch (error) {
             if (error instanceof AppError && error.code === "PLACE_NOT_FOUND") return null;
             throw error;
@@ -430,3 +442,5 @@ export function createDestinationPhotoLookup({
         return lookup;
     };
 }
+
+export const lookupDestinationPhoto = createDestinationPhotoLookup();

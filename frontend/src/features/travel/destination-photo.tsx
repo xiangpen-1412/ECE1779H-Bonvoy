@@ -1,17 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { travelApi, type DestinationImage } from "./travel-api";
 import { useAuth } from "@/component/auth/auth-provider";
 
-export function useDestinationCover(id: string, localCover: string | null, discoverPhoto = true) {
+export function useVisiblePlacePhoto<T extends HTMLElement>() {
+    const ref = useRef<T>(null);
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        if (visible || !ref.current) return;
+        if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                setVisible(true);
+                observer.disconnect();
+            }
+        }, { rootMargin: "160px 0px" });
+        observer.observe(ref.current);
+        return () => observer.disconnect();
+    }, [visible]);
+    return { ref, visible };
+}
+
+export function useDestinationCover(id: string | undefined, localCover: string | null, discoverPhoto = true) {
     const { me, status } = useAuth();
     const [failed, setFailed] = useState<string | null>(null);
     const preview = useQuery({
         queryKey: ["account", me?.user.id ?? null, "destination-preview", id],
-        queryFn: ({ signal }) => travelApi.destinationPreview(id, signal),
-        enabled: status === "authenticated",
+        queryFn: ({ signal }) => travelApi.destinationPreview(id!, signal),
+        enabled: Boolean(id && status === "authenticated"),
         staleTime: 60_000,
         refetchInterval: query => query.state.data && !query.state.error
             ? Math.max(15_000, new Date(query.state.data.expiresAt).getTime() - Date.now() - 30_000) : false,
@@ -30,11 +48,19 @@ export function useDestinationCover(id: string, localCover: string | null, disco
 }
 
 export function useDestinationPhoto(id: string | undefined, localCover: string | null) {
+    return usePlacePhotoSource("destination", id, localCover);
+}
+
+export function useMapPlacePhoto(id: string | undefined) {
+    return usePlacePhotoSource("map-place", id, null);
+}
+
+function usePlacePhotoSource(kind: "destination" | "map-place", id: string | undefined, localCover: string | null) {
     const [failed, setFailed] = useState<string[]>([]);
     const [decoded, setDecoded] = useState<string | null>(null);
     const { data } = useQuery({
-        queryKey: ["destination-photo", id],
-        queryFn: ({ signal }) => travelApi.destinationPhoto(id!, signal),
+        queryKey: ["place-photo", kind, id],
+        queryFn: ({ signal }) => (kind === "destination" ? travelApi.destinationPhoto : travelApi.mapPlacePhoto)(id!, signal),
         enabled: Boolean(id && !localCover),
         staleTime: query => query.state.data ? 30 * 60_000 : 60_000,
         retry: false,

@@ -10,7 +10,7 @@ import { useAuth } from "@/component/auth/auth-provider";
 import { MatchBadge } from "@/features/taste/match-badge";
 import type { TasteItem } from "@/features/taste/taste-api";
 import { PlaceName } from "./place-name";
-import { DestinationPhotoCredit, useDestinationCover, type DestinationPhotoCandidate } from "./destination-photo";
+import { DestinationPhotoCredit, useDestinationCover, useVisiblePlacePhoto, type DestinationPhotoCandidate } from "./destination-photo";
 import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
 
 export function useViewerId() {
@@ -82,7 +82,8 @@ export function MoreButton({ busy, action, label = "Load more" }: { busy: boolea
 export function DestinationCard({ destination, taste, discoverPhoto = false }: {
     destination: Destination; taste?: TasteItem; discoverPhoto?: boolean;
 }) {
-    const { online, src, commons, onError } = useDestinationCover(destination.id, destination.coverImagePath, discoverPhoto);
+    const { ref, visible } = useVisiblePlacePhoto<HTMLElement>();
+    const { online, src, commons, onError } = useDestinationCover(visible ? destination.id : undefined, destination.coverImagePath, discoverPhoto);
     const link = <Link className="destination-card" href={"/destinations/" + destination.id}>
         <Picture src={src} alt="" commons={commons} onError={onError} />
         <div>
@@ -91,7 +92,7 @@ export function DestinationCard({ destination, taste, discoverPhoto = false }: {
             {taste && <MatchBadge item={taste} showUnrated />}
         </div>
     </Link>;
-    return discoverPhoto ? <article>{link}<DestinationPhotoCredit photo={online} /></article> : link;
+    return discoverPhoto ? <article ref={ref}>{link}<DestinationPhotoCredit photo={online} /></article> : link;
 }
 
 export function LikeButton({ post }: { post: Post }) {
