@@ -15,6 +15,17 @@ import { isApiError } from "@/lib/api/api-erros";
 import { describeFailure, postKey, refreshPosts, travelApi, type Post } from "./travel-api";
 import { CardsLoading, FailureNotice, LikeButton, LocalDate, MoreButton, PersonAvatar, Picture, usePostImage, useViewerId } from "./travel-ui";
 
+function AdditionalPhoto({ postId, imageId, index }: { postId: string; imageId: string; index: number }) {
+    const viewerId = useViewerId();
+    const image = useQuery({
+        queryKey: ["account", viewerId, "post-image", postId, imageId],
+        queryFn: ({ signal }) => travelApi.additionalImageUrl(postId, imageId, signal),
+        enabled: Boolean(viewerId), staleTime: 4 * 60_000, refetchInterval: 4 * 60_000,
+    });
+    if (image.isError) return <FailureNotice retry={() => void image.refetch()}>Could not load photo {index}.</FailureNotice>;
+    return image.data?.url ? <Image className="story-photo" src={image.data.url} alt={"Story photo " + index} width={1600} height={900} unoptimized /> : <p role="status">Loading photo {index}.</p>;
+}
+
 function PostOwnerActions({ post }: { post: Post }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = "delete-post-title";
@@ -132,6 +143,7 @@ export function PostDetail({ id }: { id: string }) {
             ? <Image className="story-photo" src={image.data.url} alt="Photo shared with the story" width={1600} height={900} unoptimized />
             : post.destination?.coverImagePath && <Picture src={post.destination.coverImagePath} alt={post.destination.name} sizes="(max-width: 660px) 100vw, 920px" />}
         {image.isError && <FailureNotice retry={() => void image.refetch()}>Could not load this photo.</FailureNotice>}
+        {post.photos?.map((photo, index) => <AdditionalPhoto key={photo.id} postId={id} imageId={photo.id} index={index + 2} />)}
         <p className="detail-caption">{post.caption}</p>
         {post.tags.length > 0 && <div className="chips" style={{ marginTop: ".9rem" }}>{post.tags.map(tag => <Link className="chip" key={tag} href={"/explore?postTag=" + encodeURIComponent(tag)}>{tag}</Link>)}</div>}
         <div className="post-actions">

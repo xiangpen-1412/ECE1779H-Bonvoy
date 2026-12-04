@@ -44,10 +44,15 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
         return existing?.tags.filter(tag => tagOptions.includes(tag) && !hashtags.has(tag)) ?? [];
     });
     const [tagsChanged, setTagsChanged] = useState(false);
-    const [photo, setPhoto] = useState<File | null>(null);
+    const [photos, setPhotos] = useState<File[]>([]);
+    const photo = photos[0] ?? null;
+    const [append, setAppend] = useState(false);
+    const uploadIds = useRef<string[]>([]);
+    const [batchMode, setBatchMode] = useState(false);
     const [preview, setPreview] = useState<string | null>(null);
     const [fieldError, setFieldError] = useState("");
     const [savedPost, setSavedPost] = useState<Post | null>(null);
+    const storedCount = Number(Boolean((savedPost ?? existing)?.image)) + ((savedPost ?? existing)?.photos?.length ?? 0);
     const [imageError, setImageError] = useState<unknown>(null);
     const active = useRef(false);
     const draftKey = "bonvoy:draft:" + viewerId + ":" + (existing?.id ?? "new");
@@ -183,16 +188,33 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     }
 
     const mutation = useMutation({
-        mutationFn: async ({ input, file, saved }: { input: PostInput; file: File | null; saved: Post | null }) => {
+        mutationFn: async ({ input, files, saved }: { input: PostInput; files: File[]; saved: Post | null }) => {
             const post = saved ?? await travelApi.savePost(input, existing?.id);
             setSavedPost(post);
             clearDraft();
-            if (!file) return { post };
+            if (!files.length) return { post };
+            let current = post;
+            let completed = 0;
             try {
-                const result = await travelApi.uploadImage(post.id, file);
-                return { post: { ...post, image: result.image } };
+                if (files.length === 1 && !append && !batchMode) {
+                    const result = await travelApi.uploadImage(post.id, files[0]);
+                    return { post: { ...post, image: result.image } };
+                }
+                setBatchMode(true);
+                // Keep each request below the existing proxy limit; retry only remaining photos.
+                uploadIds.current = files.map((_, index) => uploadIds.current[index] ?? crypto.randomUUID());
+                for (let index = 0; index < files.length; index++) {
+                    const result = await travelApi.uploadImages(post.id, [files[index]], uploadIds.current[index]);
+                    current = { ...current, image: result.image, photos: result.photos };
+                    completed++;
+                }
+                return { post: current };
             } catch (error) {
-                return { post, imageFailure: { error } };
+                if (files.length > 1 || append || batchMode) {
+                    setPhotos(files.slice(completed));
+                    uploadIds.current = uploadIds.current.slice(completed);
+                }
+                return { post: current, imageFailure: { error } };
             }
         },
         onSuccess: ({ post, imageFailure }) => {
@@ -232,11 +254,12 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
         setFieldError("");
         setImageError(null);
         active.current = true;
-        mutation.mutate({ input: { title: title.trim(), content: caption.trim(), ...(!existing || tagsChanged ? { tags } : {}), ...location }, file: photo, saved: savedPost });
+        mutation.mutate({ input: { title: title.trim(), content: caption.trim(), ...(!existing || tagsChanged ? { tags } : {}), ...location }, files: photos, saved: savedPost });
     }
 
     function clearLocalPhoto() {
-        setPhoto(null);
+        setPhotos([]);
+        uploadIds.current = [];
         setPreview(null);
         setFieldError("");
     }
@@ -319,16 +342,27 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                         <small>Optional. Choose up to five.</small>
                     </fieldset>
                 </fieldset>
-                <PostPhotoInput disabled={mutation.isPending} hasPhoto={Boolean(photo || existing?.image)} onPhoto={file => {
-                    setFieldError("");
-                    setPreview(null);
-                    setPhoto(file);
-                }} />
+                {existing?.image && <label className="field">Photo action
+                    <select value={append ? "append" : "replace"} disabled={mutation.isPending || Boolean(savedPost)} onChange={event => { clearLocalPhoto(); setAppend(event.target.value === "append"); }}>
+                        <option value="replace">Replace cover photo</option>
+                        <option value="append">Add photos</option>
+                    </select>
+                </label>}
+                <PostPhotoInput disabled={mutation.isPending} hasPhoto={Boolean(photo || existing?.image)}
+                    multiple={!existing?.image || append || batchMode}
+                    remaining={Math.max(0, 8 - ((append || batchMode) ? storedCount : 0))}
+                    onPhotos={files => {
+                        setFieldError("");
+                        setPreview(null);
+                        uploadIds.current = [];
+                        setPhotos(files);
+                    }} />
+                {photos.length > 0 && <small>{photos.length} selected: {photos.map(file => file.name).join(", ")}</small>}
                 {photoUrl && <div className="composer-preview">
                     <Image src={photoUrl} alt="Post photo preview" width={460} height={260} unoptimized />
                     {photo && <div><button className="button button-secondary" type="button" disabled={mutation.isPending} onClick={clearLocalPhoto}>Discard selected photo</button></div>}
                 </div>}
-                {imageError !== null && <p className="field-error" role="alert">Your story was saved. {describeFailure(imageError, "The photo could not be uploaded.")} Retry the photo or view your story.</p>}
+                {imageError !== null && <p className="field-error" role="alert">Your story was saved. {describeFailure(imageError, "Some photos could not be uploaded. Completed photos are saved.")} Retry the photo or view your story.</p>}
                 {(fieldError || failure) && <p className="field-error" role="alert">{fieldError || validation || describeFailure(failure, "Could not save your post. Try again.")}</p>}
                 <div className="inline-actions">
                     <button className="button button-primary" type="submit" disabled={mutation.isPending || Boolean(savedPost && !photo)}>

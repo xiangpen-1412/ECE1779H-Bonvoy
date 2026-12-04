@@ -1,6 +1,7 @@
 import { AppError } from "../../../common/errors/app-error.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
+import { galleryImages, imageMetadata } from "./post-gallery.service.js";
 import { cleanupImageObject } from "../../../lib/spaces.js";
 
 import {
@@ -29,6 +30,7 @@ export const postSelect = {
     imageKey: true,
     imageMimeType: true,
     imageSize: true,
+    additionalImages: true,
     authorId: true,
     destinationId: true,
     _count: { select: { likes: true } },
@@ -73,6 +75,7 @@ function toPostResponse(post: SelectedPost) {
             mimeType: post.imageMimeType,
             size: post.imageSize,
         } : null,
+        photos: galleryImages(post.additionalImages).map(imageMetadata),
         authorId: post.authorId,
         destinationId: post.destinationId,
         createdAt: post.createdAt,
@@ -87,7 +90,7 @@ function toPostResponse(post: SelectedPost) {
 }
 
 export function toPostListItem(post: SelectedPost) {
-    const { content, ...item } = toPostResponse(post);
+    const { content, photos: _photos, ...item } = toPostResponse(post);
     return { ...item, excerpt: content.slice(0, 200) };
 }
 

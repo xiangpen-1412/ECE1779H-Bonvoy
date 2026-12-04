@@ -22,7 +22,7 @@ export type PlaceSuggestion = {
     countryCode?: string; regionName?: string; resultType?: string;
 };
 type ImageMetadata = { mimeType: string; size: number };
-type ApiPost = { id: string; title: string; author: Person; destination: PlaceRef | null; content?: string; excerpt?: string; tags: string[]; image: ImageMetadata | null; createdAt: string; updatedAt: string; likeCount: number };
+type ApiPost = { id: string; title: string; author: Person; destination: PlaceRef | null; content?: string; excerpt?: string; tags: string[]; image: ImageMetadata | null; photos?: (ImageMetadata & { id: string })[]; createdAt: string; updatedAt: string; likeCount: number };
 export type Post = Omit<ApiPost, "destination" | "content" | "excerpt"> & { destination: Destination | null; caption: string };
 type ApiComment = { id: string; author: Person; content: string; createdAt: string };
 export type Comment = Omit<ApiComment, "content"> & { body: string };
@@ -86,6 +86,12 @@ export const travelApi = {
         body.set("file", file);
         return request<{ image: ImageMetadata }>(postPath(id) + "/image", { method: "PUT", body });
     },
+    uploadImages: (id: string, files: File[], uploadId: string) => {
+        const body = new FormData();
+        files.forEach(file => body.append("files", file));
+        return request<{ image: ImageMetadata; photos: (ImageMetadata & { id: string })[] }>(postPath(id) + "/images/" + encodeURIComponent(uploadId), { method: "PUT", body });
+    },
+    additionalImageUrl: (id: string, imageId: string, signal?: AbortSignal) => request<{ url: string; expiresAt: string }>(postPath(id) + "/images/" + encodeURIComponent(imageId) + "/url", { signal }),
     imageUrl: (id: string, signal?: AbortSignal) => request<{ url: string; expiresAt: string }>(postPath(id) + "/image-url", { signal }),
     downloadImageUrl: (id: string) => request<{ url: string; expiresAt: string }>(postPath(id) + "/image-url?download=true"),
     deletePost: (id: string) => request(postPath(id), { method: "DELETE" }),

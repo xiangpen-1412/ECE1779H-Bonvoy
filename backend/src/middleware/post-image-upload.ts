@@ -78,3 +78,27 @@ export function uploadPostImage(
         next();
     });
 }
+
+const batchUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: imageConfig.maxFileSize, files: 8, fields: 0, parts: 9 },
+}).array("files", 8);
+
+export function uploadPostImages(req: Request, res: Response, next: NextFunction): void {
+    if (!req.is("multipart/form-data")) {
+        next(new AppError({ statusCode: 415, code: "UNSUPPORTED_MEDIA_TYPE", message: "Image upload must use multipart/form-data." }));
+        return;
+    }
+    batchUpload(req, res, (error: unknown) => {
+        if (error) {
+            const tooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+            next(new AppError({ statusCode: tooLarge ? 413 : 400, code: tooLarge ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE_UPLOAD", message: tooLarge ? "Each photo must not exceed 5 MiB." : "Upload 1 to 8 photos using the files field, with no other fields." }));
+            return;
+        }
+        if (!Array.isArray(req.files) || !req.files.length || req.files.some(file => !file.size)) {
+            next(new AppError({ statusCode: 400, code: "IMAGE_REQUIRED", message: "Choose at least one nonempty photo." }));
+            return;
+        }
+        next();
+    });
+}

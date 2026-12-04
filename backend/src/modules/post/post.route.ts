@@ -1,3 +1,5 @@
+import { uploadPostImages } from "../../middleware/post-image-upload.js";
+import { appendPostImages, getAdditionalImageUrl } from "./services/post-gallery.service.js";
 import { Router } from "express";
 
 import { AppError } from "../../common/errors/app-error.js";
@@ -460,4 +462,28 @@ postRouter.get("/:id/image-url", async (req, res) => {
     }
 
     res.status(200).json(body);
+});
+
+// Additive gallery endpoints; the original single-file PUT and cover URL stay unchanged.
+postRouter.put("/:id/images/:uploadId", requireTrustedOrigin, postImageRateLimiter,
+    async (req, _res, next) => {
+        if (!req.auth) throw new AppError({ statusCode: 401, code: "AUTH_TOKEN_MISSING", message: "Authentication is required." });
+        const { id } = parsePostParams({ id: req.params.id });
+        parsePostParams({ id: req.params.uploadId });
+        await requirePostImageAuthor(id, req.auth.userId);
+        getSpacesConfig();
+        next();
+    }, uploadPostImages, async (req, res) => {
+        const { id } = parsePostParams({ id: req.params.id });
+        const { id: uploadId } = parsePostParams({ id: req.params.uploadId });
+        const result = await appendPostImages(id, req.auth!.userId, uploadId, req.files as Express.Multer.File[], res.locals.requestId);
+        res.json(ResultBodyFactory.ok(result));
+    });
+
+postRouter.get("/:id/images/:imageId/url", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const { id } = parsePostParams({ id: req.params.id });
+    const { id: imageId } = parsePostParams({ id: req.params.imageId });
+    const { download } = parsePostImageQuery(req.query);
+    res.json(ResultBodyFactory.ok(await getAdditionalImageUrl(id, imageId, download)));
 });
