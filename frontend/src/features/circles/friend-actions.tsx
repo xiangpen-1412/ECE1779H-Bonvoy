@@ -49,6 +49,7 @@ export function FriendControls({ viewerId, person, state, allowRemove = false, p
                 client.invalidateQueries({ queryKey: circleKeys.friends(viewerId) }),
                 client.invalidateQueries({ queryKey: circleKeys.people(viewerId) }),
                 client.invalidateQueries({ queryKey: statusKey }),
+                client.invalidateQueries({ queryKey: ["account", viewerId, "posts"] }),
             ]);
         },
     });
@@ -90,6 +91,8 @@ export function FriendProfileAction({ viewerId, person }: { viewerId: string; pe
     if (relationship.isPending) return <span className={styles.muted} role="status">Checking friendship…</span>;
     if (relationship.isError) return <button className="button button-secondary" type="button"
         onClick={() => void relationship.refetch()}>Retry friendship status</button>;
-    if (relationship.data.state === "accepted") return <FriendStatusBadge />;
-    return <FriendControls viewerId={viewerId} person={person} state={relationship.data.state} prominent />;
+    return <>
+        {relationship.data.state === "accepted" && <FriendStatusBadge />}
+        <FriendControls viewerId={viewerId} person={person} state={relationship.data.state} prominent allowRemove />
+    </>;
 }

@@ -3,6 +3,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
 import type { PostPageInput } from "../../post/schemas/post.schemas.js";
 import { prepareDestination, resolveDestination } from "./resolve-destination.service.js";
+import { destinationReferenceSelect } from "./destination-select.js";
 
 function writeVisit(
     db: Prisma.TransactionClient,
@@ -60,14 +61,7 @@ export async function getVisits(userId: string, input: PostPageInput) {
                 rating: true,
                 createdAt: true,
                 destination: {
-                    select: {
-                        id: true,
-                        name: true,
-                        slug: true,
-                        country: true,
-                        subtitle: true,
-                        attribution: true,
-                    },
+                    select: destinationReferenceSelect,
                 },
             },
             orderBy: [{ createdAt: "desc" }, { destinationId: "desc" }],

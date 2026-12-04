@@ -2,9 +2,11 @@ export type PlaceLocation = {
     name: string;
     subtitle?: string | null;
     country?: string | null;
+    countryCode?: string | null;
     attribution?: string | null;
     city?: string | null;
     region?: string | null;
+    regionName?: string | null;
 };
 
 const provinces: Record<string, string> = {
@@ -14,6 +16,19 @@ const provinces: Record<string, string> = {
     saskatchewan: "SK", yukon: "YT",
 };
 const provinceCodes = new Set(Object.values(provinces));
+const states: Record<string, string> = {
+    alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO",
+    connecticut: "CT", delaware: "DE", "district of columbia": "DC", florida: "FL", georgia: "GA",
+    hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY",
+    louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
+    mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH",
+    "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND",
+    ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI",
+    "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
+    virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+    "american samoa": "AS", guam: "GU", "northern mariana islands": "MP", "puerto rico": "PR", "virgin islands": "VI",
+};
+const stateCodes = new Set(Object.values(states));
 const countryCodes = new Map<string, string>([
     ["usa", "US"], ["united states of america", "US"], ["uk", "GB"], ["czech republic", "CZ"],
 ]);
@@ -35,6 +50,16 @@ const address = /\b(?:street|road|avenue|boulevard|lane|drive|highway|suite|apar
 const description = /^(?:a|an)\s+|\b(?:located|surrounded|famous|known)\b/iu;
 const postal = /\s+[ABCEGHJ-NPRSTVXY]\d[A-Z]\s?\d[A-Z]\d$/u;
 
+function isoCountryCode(value: string | null | undefined) {
+    const code = value?.trim().toUpperCase();
+    if (!code || !/^[A-Z]{2}$/u.test(code) || code === "ZZ" || !languages[0].of(code)) return undefined;
+    return code === "UK" ? "GB" : code;
+}
+
+function locationCountryCode(place: PlaceLocation) {
+    return isoCountryCode(place.countryCode) ?? isoCountryCode(place.country) ?? countryCodes.get(placeKey(place.country ?? ""));
+}
+
 function placeKey(value: string) {
     return value.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "")
         .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -46,20 +71,33 @@ function isLocality(value: string) {
 }
 
 function canadianProvince(value: string) {
-    const withoutPostalCode = value.replace(postal, "");
+    const withoutPostalCode = value.replace(postal, "").replace(/^CA-/iu, "").trim();
     const key = placeKey(withoutPostalCode);
     return Object.hasOwn(provinces, key) ? provinces[key]
-        : provinceCodes.has(withoutPostalCode) ? withoutPostalCode : undefined;
+        : provinceCodes.has(withoutPostalCode.toUpperCase()) ? withoutPostalCode.toUpperCase() : undefined;
 }
 
-function alreadyInName(name: string, component: string) {
-    if (/^[A-Z]{2}$/u.test(component)) {
-        const fullName = Object.keys(provinces).find(region => provinces[region] === component);
-        if (fullName && ` ${placeKey(name)} `.includes(` ${fullName} `)) return true;
-        return name.split(/[,·()–]/u).some(part => part.trim() === component);
-    }
+function americanState(value: string) {
+    const withoutPostalCode = value.replace(/\s+\d{5}(?:-\d{4})?$/u, "").replace(/^US-/iu, "").trim();
+    const key = placeKey(withoutPostalCode);
+    return Object.hasOwn(states, key) ? states[key]
+        : stateCodes.has(withoutPostalCode.toUpperCase()) ? withoutPostalCode.toUpperCase() : undefined;
+}
+
+function formatRegion(value: string | undefined, countryCode?: string) {
+    if (!value) return undefined;
+    return countryCode === "CA" ? canadianProvince(value) ?? value
+        : countryCode === "US" ? americanState(value) ?? value : value;
+}
+
+function alreadyInName(name: string, component: string, countryCode?: string) {
     const key = placeKey(component);
-    return Boolean(key) && ` ${placeKey(name)} `.includes(` ${key} `);
+    // A landmark can contain its city's name without already showing a locality:
+    // "Toronto Zoo" still needs "Toronto, ON"; "Toronto" itself does not.
+    return Boolean(key) && name.split(/[,·()–]/u).some(part => {
+        const trimmed = part.trim();
+        return placeKey(trimmed) === key || placeKey(formatRegion(trimmed, countryCode) ?? "") === key;
+    });
 }
 
 type AddressLocality = { country?: string; city?: string; region?: string; includeCountry?: boolean };
@@ -83,6 +121,13 @@ function addressLocality(place: PlaceLocation, countryCode?: string): AddressLoc
         const city = parts.at(-2) ?? "";
         return { country, city: isLocality(city) ? city : undefined, region: province };
     }
+    if (code === "US") {
+        const state = americanState(last);
+        if (state) {
+            const city = parts.at(-2) ?? "";
+            return { country, city: isLocality(city) ? city : undefined, region: state };
+        }
+    }
     if (!country) return {};
 
     const withoutPostalCode = last.replace(/^\d{4,6}\s+/u, "");
@@ -98,19 +143,25 @@ function addressLocality(place: PlaceLocation, countryCode?: string): AddressLoc
         : { country, city: withoutPostalCode };
 }
 
-export function placeLocality(place: PlaceLocation): string | null {
-    const country = place.country?.trim();
-    const countryCode = countryCodes.get(placeKey(country ?? ""));
+export function placeCountry(place: PlaceLocation): string | null {
+    const supplied = place.country?.trim();
+    const code = locationCountryCode(place);
+    if (supplied && !isoCountryCode(supplied)) return supplied;
+    return (code && languages[0].of(code)) || addressLocality(place, code).country || null;
+}
+
+export function placeLocality(place: PlaceLocation, { includeCountry = true }: { includeCountry?: boolean } = {}): string | null {
+    const countryCode = locationCountryCode(place);
     const city = place.city?.trim();
-    const region = place.region?.trim();
+    const region = place.regionName?.trim() || place.region?.trim();
     const fromAddress = addressLocality(place, countryCode);
     const parts = city || region
-        ? [city, region && countryCode === "CA" ? canadianProvince(region) ?? region : region]
-        : [fromAddress.city, fromAddress.region, fromAddress.includeCountry ? fromAddress.country : undefined];
+        ? [city, formatRegion(region, countryCode)]
+        : [fromAddress.city, fromAddress.region, includeCountry && fromAddress.includeCountry ? fromAddress.country : undefined];
     const components = parts.filter((part): part is string =>
-        typeof part === "string" && !alreadyInName(place.name, part));
+        typeof part === "string" && !alreadyInName(place.name, part, countryCode));
     const locality = [...new Map(components.map(part => [placeKey(part), part])).values()].join(", ");
     if (locality) return locality;
-    const countryLabel = country || fromAddress.country;
-    return countryLabel && !alreadyInName(place.name, countryLabel) ? countryLabel : null;
+    const countryLabel = includeCountry ? placeCountry(place) : null;
+    return countryLabel && !alreadyInName(place.name, countryLabel, countryCode) ? countryLabel : null;
 }

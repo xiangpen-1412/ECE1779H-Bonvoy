@@ -1,10 +1,13 @@
 "use client";
 
 import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
+import { Settings } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FriendProfileAction } from "@/features/circles/friend-actions";
+import { circleApi, circleKeys } from "@/features/circles/circle-api";
+import { ProfileNavigation } from "@/features/profile/profile-navigation";
 import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
 import { composeMessagePath } from "@/features/messages/message-paths";
 import { isApiError } from "@/lib/api/api-erros";
@@ -13,13 +16,17 @@ import { request } from "@/lib/request/request";
 import { PlaceName } from "./place-name";
 import { describeFailure } from "./travel-api";
 import { FailureNotice, LocalDate, MoreButton, PersonAvatar, PostFeed, useViewerId } from "./travel-ui";
+import profileStyles from "@/features/profile/public-profile.module.css";
 
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
-type PlaceSummary = { id: string; name: string; country: string | null; subtitle: string | null; attribution: string | null };
+type PlaceSummary = {
+    id: string; name: string; country: string | null; subtitle: string | null; attribution: string | null;
+    city?: string | null; region?: string | null; countryCode?: string | null;
+};
 type Saved = { createdAt: string; post: { id: string; title: string; destination: PlaceSummary | null } };
 type Visit = { destinationId: string; rating: number | null; createdAt: string; destination: PlaceSummary };
-type Person = { id: string; firstName: string | null; lastName: string | null; bio: string | null; isFollowing: boolean };
-type Author = Person & { followerCount: number; followingCount: number; postCount: number };
+type Person = { id: string; firstName: string | null; lastName: string | null; bio: string | null };
+type Author = Person & { postCount: number };
 
 const authorPath = (id: string) => "/api/user/" + encodeURIComponent(id);
 const postPath = (id: string) => "/api/posts/" + encodeURIComponent(id);
@@ -76,44 +83,27 @@ function name(person: Person) {
     return [person.firstName, person.lastName].filter(Boolean).join(" ") || "Traveler";
 }
 
-function Connections({ id, viewerId, direction }: { id: string; viewerId: string; direction: "followers" | "following" }) {
-    const list = useInfiniteQuery({
-        queryKey: ["account", viewerId, "author", id, direction],
-        initialPageParam: 1,
-        queryFn: ({ pageParam, signal }) => fetchPage<Person>(authorPath(id) + "/" + direction, pageParam, signal),
-        getNextPageParam: nextPage,
+function OwnFriendsCount({ viewerId }: { viewerId: string }) {
+    const friends = useQuery({
+        queryKey: circleKeys.friends(viewerId),
+        queryFn: ({ signal }) => circleApi.friends(signal),
     });
-    const people = list.data?.pages.flatMap(page => page.items) ?? [];
-    return <>
-        {list.isPending && <p role="status">Loading {direction}…</p>}
-        {list.isError && <FailureNotice retry={() => void list.refetch()}>Could not load {direction}.</FailureNotice>}
-        {list.isSuccess && !people.length && <p>No people to show.</p>}
-        {people.length > 0 && <ul className="comment-list">{people.map(person => <li key={person.id}>
-            <Link className="text-link" href={"/authors/" + person.id}>{name(person)}</Link>
-            {person.bio && <p>{person.bio}</p>}
-        </li>)}</ul>}
-        {list.hasNextPage && <MoreButton busy={list.isFetchingNextPage} action={() => void list.fetchNextPage()} />}
-    </>;
+    return <Link href="/circles#friends">
+        {friends.data && <strong>{friends.data.accepted.length}</strong>}<span>{friends.data?.accepted.length === 1 ? "friend" : "friends"}</span>
+    </Link>;
 }
 
 export function AuthorProfile({ id }: { id: string }) {
+    const sectionId = useId();
+    const storiesId = sectionId + "-stories";
+    const storiesTitleId = sectionId + "-stories-title";
     const viewerId = useViewerId();
     const messagingAvailable = usePrivateMessagingAvailable(Boolean(viewerId) && viewerId !== id);
-    const client = useQueryClient();
-    const [connections, setConnections] = useState<"followers" | "following" | null>(null);
     const key = ["account", viewerId, "author", id];
     const profile = useQuery({
         queryKey: key,
         queryFn: ({ signal }) => request<Author>(authorPath(id), { signal }),
         enabled: Boolean(viewerId),
-    });
-    const follow = useMutation({
-        mutationFn: (enabled: boolean) => request<{ authorId: string; isFollowing: boolean }>(authorPath(id) + "/follow", { method: enabled ? "PUT" : "DELETE" }),
-        onSuccess: ({ isFollowing }) => {
-            client.setQueryData<Author>(key, before => before ? { ...before, isFollowing } : before);
-            void client.invalidateQueries({ queryKey: key });
-            void client.invalidateQueries({ queryKey: ["account", viewerId, "posts"] });
-        },
     });
     if (!viewerId || profile.isPending) return <p role="status">Loading author…</p>;
     if (profile.isError) return isApiError(profile.error) && profile.error.status === 404 ?
@@ -121,33 +111,39 @@ export function AuthorProfile({ id }: { id: string }) {
         <FailureNotice retry={() => void profile.refetch()}>Could not load author.</FailureNotice>;
 
     const author = profile.data;
-    return <>
-        <header className="page-heading">
-            <PersonAvatar person={author} /><p className="eyebrow">Traveler profile</p>
-            <h1 className="editorial-title">{name(author)}</h1>
-            {author.bio && <p className="lede">{author.bio}</p>}
-            {author.id !== viewerId && <div className="inline-actions">
-                <FriendProfileAction viewerId={viewerId} person={author} />
-                {messagingAvailable && <Link className="button button-secondary" href={composeMessagePath(author.id)}>Message</Link>}
-                <button className="button button-secondary" type="button"
-                    disabled={follow.isPending || profile.isFetching} onClick={() => follow.mutate(!author.isFollowing)}>
-                    {author.isFollowing ? "Unfollow" : "Follow"}
-                </button>
-            </div>}
-            <div className="inline-actions">
-                <button className="button button-secondary" aria-pressed={connections === "followers"} type="button"
-                    onClick={() => setConnections(connections === "followers" ? null : "followers")}>{author.followerCount} followers</button>
-                <button className="button button-secondary" aria-pressed={connections === "following"} type="button"
-                    onClick={() => setConnections(connections === "following" ? null : "following")}>{author.followingCount} following</button>
-                <span>{author.postCount} stories</span>
+    const isOwnProfile = author.id === viewerId;
+    return <div className={profileStyles.profile}>
+        <header className={profileStyles.header}>
+            <div className={profileStyles.portrait}><PersonAvatar person={author} /></div>
+            <div className={profileStyles.identity}>
+                <div className={profileStyles.titleRow}>
+                    <div>
+                        <p className="eyebrow">Traveler profile</p>
+                        <h1 className={profileStyles.name}>{name(author)}</h1>
+                    </div>
+                    {isOwnProfile && <Link className={profileStyles.settings} href="/profile/settings" aria-label="Profile settings" title="Settings">
+                        <Settings size={22} aria-hidden="true" />
+                    </Link>}
+                </div>
+                <div className={profileStyles.stats}>
+                    <a href={"#" + storiesId}><strong>{author.postCount}</strong><span>{author.postCount === 1 ? "story" : "stories"}</span></a>
+                    {isOwnProfile && <OwnFriendsCount viewerId={viewerId} />}
+                </div>
+                {author.bio && <p className={profileStyles.bio}>{author.bio}</p>}
+                <div className="inline-actions">
+                    {isOwnProfile ? <Link className="button button-secondary" href="/profile/settings#edit-profile">Edit profile</Link> : <>
+                        <FriendProfileAction viewerId={viewerId} person={author} />
+                        {messagingAvailable && <Link className="button button-secondary" href={composeMessagePath(author.id)}>Message</Link>}
+                    </>}
+                </div>
             </div>
-            {follow.isError && <p className="field-error" role="alert">{describeFailure(follow.error, "Could not update follow.")}</p>}
         </header>
-        {connections && <section className="detail-section"><h2 className="section-title">{connections === "followers" ? "Followers" : "Following"}</h2>
-            <Connections key={connections} id={id} viewerId={viewerId} direction={connections} />
-        </section>}
-        <section className="detail-section"><h2 className="section-title">Stories by {name(author)}</h2><PostFeed authorId={id} /></section>
-    </>;
+        {isOwnProfile && <ProfileNavigation active="stories" />}
+        <section className={profileStyles.stories} id={storiesId} aria-labelledby={storiesTitleId}>
+            <h2 className="sr-only" id={storiesTitleId}>{isOwnProfile ? "Your stories" : "Stories by " + name(author)}</h2>
+            <PostFeed authorId={id} layout="profile" />
+        </section>
+    </div>;
 }
 
 function ActivityList<T>({ kind, heading, row, itemKey }: {
@@ -202,12 +198,13 @@ export function MyStories() {
 }
 
 export function MyActivity() {
-    return <>
-        <SavedStories />
-        <ActivityList<Visit> kind="visits" heading="Visited places" itemKey={item => item.destinationId}
-            row={item => <><Link className="text-link" href={"/destinations/" + item.destinationId}><PlaceName place={item.destination} /></Link>
-                {item.rating !== null && <span> · {item.rating}/5</span>}</>} />
-    </>;
+    return <><SavedStories /><VisitedPlaces /></>;
+}
+
+export function VisitedPlaces() {
+    return <ActivityList<Visit> kind="visits" heading="Visited places" itemKey={item => item.destinationId}
+        row={item => <><Link className="text-link" href={"/destinations/" + item.destinationId}><PlaceName place={item.destination} /></Link>
+            {item.rating !== null && <span> · {item.rating}/5</span>}</>} />;
 }
 
 function VisitEditor({ destinationId, existing, disabled, save, remove }: {

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PostSharing } from "./post-sharing";
-import { PlaceName } from "./place-name";
+import { PlaceCountry, PlaceName } from "./place-name";
 import { PenLine, Trash2 } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/component/auth/auth-provider";
@@ -134,8 +134,8 @@ export function PostDetail({ id }: { id: string }) {
 
     return <article>
         <header className="page-heading">
-            {post.destination && <><Link className="text-link" href={"/destinations/" + post.destination.id}>Explore <PlaceName place={post.destination} /></Link>
-            <p className="eyebrow">{post.destination.country}</p></>}
+            {post.destination && <><PlaceCountry place={post.destination} />
+                <Link className="text-link" href={"/destinations/" + post.destination.id}>Explore <PlaceName place={post.destination} includeCountry={false} /></Link></>}
             <h1 className="editorial-title">{post.title}</h1>
             <div className="post-meta"><PersonAvatar person={post.author} /><Link href={"/authors/" + post.author.id}>{[post.author.firstName, post.author.lastName].filter(Boolean).join(" ") || "Traveler"}</Link><LocalDate value={post.createdAt} /></div>
         </header>

@@ -6,7 +6,10 @@ import type { CommonsPhoto } from "./hero-photo";
 type ApiPage<T> = { items: T[]; page: number; pageSize: number; total: number };
 export type Page<T> = { items: T[]; nextCursor: string | null; total: number };
 export type Person = { id: string; firstName: string | null; lastName: string | null };
-type PlaceRef = { id: string; slug: string; name: string; country: string | null; subtitle: string | null; attribution: string | null };
+type PlaceRef = {
+    id: string; slug: string; name: string; country: string | null; subtitle: string | null; attribution: string | null;
+    city?: string | null; region?: string | null; countryCode?: string | null;
+};
 export type DestinationImage = Pick<CommonsPhoto, "id" | "src"> & {
     kind?: "map";
     objectPosition?: string;
@@ -114,7 +117,7 @@ export function postKey(userId: string | null, view: "feed" | "detail", key?: st
 function isPostsQuery(query: Query) { return query.queryKey[0] === "account" && query.queryKey[2] === "posts"; }
 export function refreshPosts(client: QueryClient) {
     return client.invalidateQueries({ predicate: query => isPostsQuery(query) ||
-        (query.queryKey[0] === "account" && ["destinations", "destination", "destination-preview"].includes(String(query.queryKey[2]))) });
+        (query.queryKey[0] === "account" && ["destinations", "destination", "destination-preview", "author"].includes(String(query.queryKey[2]))) });
 }
 export function describeFailure(error: unknown, fallback: string) {
     return isApiError(error) && error.kind === "http" ? error.message : fallback;

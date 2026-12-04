@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Search, UsersRound } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { usePrivateMessagingAvailable } from "@/features/messages/messaging-availability";
+import { ProfileNavigation } from "@/features/profile/profile-navigation";
 import type { Person } from "@/features/travel/travel-api";
 import { FailureNotice, MoreButton, useViewerId } from "@/features/travel/travel-ui";
 import { circleApi, circleKeys, type FriendState } from "./circle-api";
@@ -92,8 +93,9 @@ function CirclesContent({ viewerId }: { viewerId: string }) {
     }, []);
 
     return <div className={"shell page-section " + styles.page}>
+        <ProfileNavigation active="friends" />
         <header className={"page-heading " + styles.pageHeading}>
-            <h1 className="editorial-title">Travel circles</h1>
+            <h1 className="editorial-title">Friends</h1>
             <p className="lede">Find travelers, manage friend requests, and plan group trips.</p>
             <div className="inline-actions">
                 <a className="button button-primary" href="#find-friends">Find friends</a>

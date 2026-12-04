@@ -1,6 +1,7 @@
 import { AppError } from "../../../common/errors/app-error.js";
 import type { Prisma, TasteRating } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
+import { destinationSelect } from "../../destination/services/destination-select.js";
 import {
     findRestaurantsByCity,
     findRestaurantsByName,
@@ -12,16 +13,6 @@ import { buildDestinationTaste } from "./destination-match.js";
 import { buildTaste, features, type TasteSignal } from "./match.js";
 
 const ratingValues: Record<TasteRating, number> = { liked: 1, okay: 0, disliked: -1 };
-const destinationSelect = {
-    id: true,
-    name: true,
-    slug: true,
-    summary: true,
-    country: true,
-    subtitle: true,
-    attribution: true,
-    tags: true,
-} satisfies Prisma.DestinationSelect;
 const outputLimit = 12;
 
 type RestaurantSearch = { location?: string; q?: string };

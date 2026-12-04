@@ -10,6 +10,7 @@ import {
 
 import type { DestinationListInput } from "../schemas/destination.schemas.js";
 import { lookupDestinationPhoto } from "./destination-photo-provider.js";
+import { destinationSelect } from "./destination-select.js";
 
 export async function getDestinationPreview(destinationId: string) {
     const postId = await prisma.$transaction(async tx => {
@@ -82,16 +83,7 @@ export async function getDestinations(input: DestinationListInput) {
     }
 
     const listing = {
-        select: {
-            id: true,
-            slug: true,
-            name: true,
-            country: true,
-            summary: true,
-            subtitle: true,
-            attribution: true,
-            tags: true,
-        },
+        select: destinationSelect,
         orderBy: [{ name: "asc" }, { id: "asc" }],
     } satisfies Prisma.DestinationFindManyArgs;
 
@@ -131,14 +123,7 @@ export async function getDestination(destinationId: string) {
             id: destinationId,
         },
         select: {
-            id: true,
-            slug: true,
-            name: true,
-            country: true,
-            summary: true,
-            subtitle: true,
-            attribution: true,
-            tags: true,
+            ...destinationSelect,
             createdAt: true,
             updatedAt: true,
         },

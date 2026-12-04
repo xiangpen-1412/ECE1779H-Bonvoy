@@ -17,6 +17,7 @@ type TastePlace = {
     city?: string | null;
     region?: string | null;
     country?: string | null;
+    countryCode?: string | null;
 };
 
 export type TasteItem = TastePlace & {

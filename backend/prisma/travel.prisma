@@ -3,6 +3,9 @@ model Destination {
     slug    String @unique @db.VarChar(120)
     name    String
     country String?
+    city    String?
+    region  String?
+    countryCode String? @map("country_code") @db.VarChar(2)
     summary String? @db.VarChar(1000)
 
     provider        String? @db.VarChar(32)

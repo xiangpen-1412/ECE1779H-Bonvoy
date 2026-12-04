@@ -3,6 +3,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/prisma.js";
 import { galleryImages, imageMetadata } from "./post-gallery.service.js";
 import { cleanupImageObject } from "../../../lib/spaces.js";
+import { destinationReferenceSelect } from "../../destination/services/destination-select.js";
 
 import {
     prepareDestination,
@@ -48,14 +49,7 @@ export const postSelect = {
         },
     },
     destination: {
-        select: {
-            id: true,
-            slug: true,
-            name: true,
-            country: true,
-            subtitle: true,
-            attribution: true,
-        },
+        select: destinationReferenceSelect,
     },
 } satisfies Prisma.PostSelect;
 

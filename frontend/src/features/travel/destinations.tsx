@@ -14,7 +14,7 @@ import { Search } from "lucide-react";
 import { isApiError } from "@/lib/api/api-erros";
 import { travelApi } from "./travel-api";
 import { DestinationPhotoCredit, useDestinationCover } from "./destination-photo";
-import { PlaceName } from "./place-name";
+import { PlaceCountry, PlaceName } from "./place-name";
 import { CardsLoading, DestinationCard, FailureNotice, MoreButton, Picture, PostFeed, useViewerId } from "./travel-ui";
 
 const featured = ["banff", "kyoto", "dolomites"];
@@ -158,8 +158,8 @@ export function DestinationDetail({ slug: id }: { slug: string }) {
     return <>
         <header className="page-heading">
             <Link href="/explore" className="text-link">Explore destinations</Link>
-            <p className="eyebrow">{destination.country}</p>
-            <h1 className="editorial-title"><PlaceName place={destination} /></h1>
+            <PlaceCountry place={destination} />
+            <h1 className="editorial-title"><PlaceName place={destination} includeCountry={false} /></h1>
         </header>
         <Picture src={photo.src} alt={destination.name} sizes="(max-width: 660px) 100vw, 920px" commons={photo.commons} onError={photo.onError} />
         <DestinationPhotoCredit photo={photo.online} />

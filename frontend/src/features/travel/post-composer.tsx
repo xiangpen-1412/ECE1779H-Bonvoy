@@ -17,8 +17,9 @@ const tagOptions = ["nature", "city", "history", "culture", "food", "beach", "hi
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 type PostInput = Parameters<typeof travelApi.savePost>[0];
 type Selection = { kind: "local" | "external"; id: string; label?: string; locality?: string | null; attribution?: string | null };
+type ComposerProps = { viewerId: string; existing?: Post; preferred?: string };
 
-function Composer({ viewerId, existing, preferred }: { viewerId: string; existing?: Post; preferred?: string }) {
+function Composer({ viewerId, existing, preferred, onCompleted }: ComposerProps & { onCompleted: (post: Post) => void }) {
     const router = useRouter();
     const client = useQueryClient();
     const [selection, setSelection] = useState<Selection | null>(() => {
@@ -55,6 +56,7 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
     const storedCount = Number(Boolean((savedPost ?? existing)?.image)) + ((savedPost ?? existing)?.photos?.length ?? 0);
     const [imageError, setImageError] = useState<unknown>(null);
     const active = useRef(false);
+    const completed = useRef(false);
     const draftKey = "bonvoy:draft:" + viewerId + ":" + (existing?.id ?? "new");
     const [recovered, setRecovered] = useState<string | null>(null);
     const [draftReady, setDraftReady] = useState(false);
@@ -179,12 +181,21 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
         }
     }
 
+    function completeSession(post: Post) {
+        if (completed.current) return false;
+        completed.current = true;
+        onCompleted(post);
+        return true;
+    }
+
     function showPost(post: Post) {
         client.setQueryData(postKey(viewerId, "detail", post.id), post);
         // Updating the bytes can retain the same MIME type and size.
         void client.invalidateQueries({ queryKey: ["account", viewerId, "post-image", post.id] });
         void refreshPosts(client);
-        router.replace("/posts/" + post.id);
+        // A late photo upload must not interrupt a new draft after the user
+        // has already chosen to view the saved post.
+        if (completeSession(post)) router.replace("/posts/" + post.id);
     }
 
     const mutation = useMutation({
@@ -368,17 +379,29 @@ function Composer({ viewerId, existing, preferred }: { viewerId: string; existin
                     <button className="button button-primary" type="submit" disabled={mutation.isPending || Boolean(savedPost && !photo)}>
                         {mutation.isPending ? "Saving…" : savedPost ? "Retry photo upload" : existing ? "Save changes" : "Publish post"}
                     </button>
-                    <Link className="button button-secondary" href={savedPost ? "/posts/" + savedPost.id : existing ? "/posts/" + existing.id : "/"}>{savedPost ? "View saved post" : "Cancel"}</Link>
+                    <Link className="button button-secondary" href={savedPost ? "/posts/" + savedPost.id : existing ? "/posts/" + existing.id : "/"}
+                        onNavigate={savedPost ? () => { completeSession(savedPost); } : undefined}>{savedPost ? "View saved post" : "Cancel"}</Link>
                 </div>
             </form>
         </div>
     </div>;
 }
 
+function ComposerSession(props: ComposerProps) {
+    const [session, setSession] = useState({ revision: 0, existing: props.existing });
+    // Next can preserve this page between visits. Retire completed forms so
+    // returning starts fresh; failed photo uploads retain their saved post.
+    return <Composer key={session.revision} {...props} existing={session.existing} onCompleted={post => setSession(previous => ({
+        revision: previous.revision + 1,
+        existing: props.existing ? post : undefined,
+    }))} />;
+}
+
 export function NewPost() {
     const params = useSearchParams();
     const viewerId = useViewerId();
-    return viewerId ? <Composer key={viewerId} viewerId={viewerId} preferred={params.get("destination") ?? undefined} /> : null;
+    const preferred = params.get("destination") ?? undefined;
+    return viewerId ? <ComposerSession key={viewerId + ":" + (preferred ?? "")} viewerId={viewerId} preferred={preferred} /> : null;
 }
 
 export function EditPost({ id }: { id: string }) {
@@ -394,5 +417,5 @@ export function EditPost({ id }: { id: string }) {
     if (result.isError) return <div className="shell page-section"><FailureNotice retry={() => void result.refetch()}>Could not load this post.</FailureNotice></div>;
     if (result.data.author.id !== viewerId) return <div className="shell page-section"><FailureNotice>Only the author can edit this post.</FailureNotice></div>;
 
-    return <Composer key={viewerId + id} viewerId={viewerId} existing={result.data} />;
+    return <ComposerSession key={viewerId + id} viewerId={viewerId} existing={result.data} />;
 }

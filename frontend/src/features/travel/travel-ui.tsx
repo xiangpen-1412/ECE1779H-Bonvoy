@@ -9,9 +9,10 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useAuth } from "@/component/auth/auth-provider";
 import { MatchBadge } from "@/features/taste/match-badge";
 import type { TasteItem } from "@/features/taste/taste-api";
-import { PlaceName } from "./place-name";
+import { PlaceCountry, PlaceName } from "./place-name";
 import { DestinationPhotoCredit, useDestinationCover, useVisiblePlacePhoto, type DestinationPhotoCandidate } from "./destination-photo";
 import { describeFailure, postKey, refreshPosts, travelApi, type Destination, type Person, type Post } from "./travel-api";
+import profileGrid from "./profile-story-grid.module.css";
 
 export function useViewerId() {
     const { status, me } = useAuth();
@@ -87,8 +88,8 @@ export function DestinationCard({ destination, taste, discoverPhoto = false }: {
     const link = <Link className="destination-card" href={"/destinations/" + destination.id}>
         <Picture src={src} alt="" commons={commons} onError={onError} />
         <div>
-            <p className="eyebrow">{destination.country}</p>
-            <h3><PlaceName place={destination} /></h3>
+            <PlaceCountry place={destination} />
+            <h3><PlaceName place={destination} includeCountry={false} /></h3>
             {taste && <MatchBadge item={taste} showUnrated />}
         </div>
     </Link>;
@@ -138,9 +139,21 @@ export function usePostImage(postId: string, image: Post["image"]) {
     });
 }
 
-function PostCard({ post }: { post: Post }) {
+function PostCard({ post, compact = false }: { post: Post; compact?: boolean }) {
     const href = "/posts/" + post.id;
     const image = usePostImage(post.id, post.image);
+
+    if (compact) return <article className={profileGrid.card}>
+        <Link className={profileGrid.link} href={href}
+            aria-label={`Read ${post.title}. ${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}.`}>
+            <Picture className={profileGrid.picture} src={image.data?.url ?? post.destination?.coverImagePath ?? null}
+                alt="" sizes="(max-width: 660px) 50vw, 33vw" />
+            <div className={profileGrid.caption}>
+                <h3 className={profileGrid.title}>{post.title}</h3>
+                <span className={profileGrid.likes} aria-hidden="true"><Heart size={14} />{post.likeCount}</span>
+            </div>
+        </Link>
+    </article>;
 
     return <article className="post-card">
         <Link href={href} aria-label={"Read " + post.title}>
@@ -165,7 +178,9 @@ function PostCard({ post }: { post: Post }) {
     </article>;
 }
 
-export function PostFeed({ destinationId, authorId, q, tag, limit = 12 }: { destinationId?: string; authorId?: string; q?: string; tag?: string; limit?: number }) {
+export function PostFeed({ destinationId, authorId, q, tag, limit = 12, layout = "journal" }: {
+    destinationId?: string; authorId?: string; q?: string; tag?: string; limit?: number; layout?: "journal" | "profile";
+}) {
     const viewerId = useViewerId();
     const { status } = useAuth();
     const posts = useInfiniteQuery({
@@ -176,18 +191,23 @@ export function PostFeed({ destinationId, authorId, q, tag, limit = 12 }: { dest
         enabled: Boolean(viewerId),
     });
     const list = posts.data?.pages.flatMap(page => page.items) ?? [];
+    const compact = layout === "profile";
+    const loading = compact ? <div className={profileGrid.grid} role="status" aria-label="Loading travel stories">
+        {Array.from({ length: 3 }, (_, index) => <div key={index} className={`skeleton-card ${profileGrid.placeholder}`} aria-hidden="true" />)}
+    </div> : <CardsLoading count={2} label="Loading travel stories" />;
 
-    if (status === "loading") return <CardsLoading count={2} label="Loading travel stories" />;
+    if (status === "loading") return loading;
     if (!viewerId) return <div className="empty-panel"><Link className="text-link" href="/login">Sign in to see travel stories</Link></div>;
-    if (posts.isPending) return <CardsLoading count={2} label="Loading travel stories" />;
+    if (posts.isPending) return loading;
     if (posts.isError && !posts.data) return <FailureNotice retry={() => void posts.refetch()}>Travel stories couldn’t be loaded.</FailureNotice>;
     if (!list.length) return <div className="empty-panel">
-        <p>No stories match this view.</p>
-        <Link className="button button-primary" href={destinationId ? "/posts/new?destination=" + encodeURIComponent(destinationId) : "/posts/new"}>Write a post</Link>
+        <p>{compact ? "No stories yet." : "No stories match this view."}</p>
+        {(!compact || authorId === viewerId) &&
+            <Link className="button button-primary" href={destinationId ? "/posts/new?destination=" + encodeURIComponent(destinationId) : "/posts/new"}>Write a post</Link>}
     </div>;
 
     return <>
-        <div className="journal-grid">{list.map(post => <PostCard key={post.id} post={post} />)}</div>
+        <div className={compact ? profileGrid.grid : "journal-grid"}>{list.map(post => <PostCard key={post.id} post={post} compact={compact} />)}</div>
         {posts.isFetchNextPageError && <FailureNotice>Could not load more stories.</FailureNotice>}
         {posts.hasNextPage && <MoreButton busy={posts.isFetchingNextPage} action={() => void posts.fetchNextPage()} />}
     </>;

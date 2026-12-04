@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, MessageCircle, Compass, House, PenLine, Sparkles, UserRound, UsersRound } from "lucide-react";
+import { Compass, House, PenLine, Sparkles, UserRound } from "lucide-react";
 import { useAuth } from "@/component/auth/auth-provider";
 
 export function Brand() {
@@ -17,6 +17,9 @@ export function Brand() {
 }
 
 function matches(pathname: string, href: string) {
+    if (href === "/profile") {
+        return ["/profile", "/circles", "/messages", "/saved"].some(path => pathname === path || pathname.startsWith(path + "/"));
+    }
     if (href === "/explore" && (pathname === "/restaurants" || pathname.startsWith("/restaurants/") || pathname.startsWith("/destinations/"))) {
         return true;
     }
@@ -30,14 +33,11 @@ function Navigation({ pathname }: { pathname: string }) {
         { href: "/", label: "Home", icon: House },
         { href: "/explore", label: "Explore", icon: Compass },
         { href: "/recommendations", label: "For You", icon: Sparkles },
-        { href: "/circles", label: "Friends", icon: UsersRound },
-        { href: "/messages", label: "Messages", icon: MessageCircle },
-        { href: "/saved", label: "Saved", icon: Bookmark },
     ];
     const mobileLinks = [
         ...discoveryLinks.slice(0, 2),
         { href: "/posts/new", label: "Post", icon: PenLine },
-        { href: "/messages", label: "Messages", icon: MessageCircle },
+        { href: "/recommendations", label: "For You", icon: Sparkles },
         { href: signedIn ? "/profile" : "/login", label: signedIn ? "Profile" : "Sign in", icon: UserRound },
     ];
 
@@ -52,7 +52,8 @@ function Navigation({ pathname }: { pathname: string }) {
                         ))}
                     </nav>
                     <div className="header-actions">
-                        <Link href={signedIn ? "/profile" : "/login"} className="header-account">
+                        <Link href={signedIn ? "/profile" : "/login"} className="header-account"
+                            aria-current={signedIn && matches(pathname, "/profile") ? "page" : undefined}>
                             <UserRound size={17} aria-hidden="true" />
                             <span>{me?.user.firstName || "Sign in"}</span>
                         </Link>

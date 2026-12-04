@@ -2,6 +2,18 @@
     max-width: 980px;
 }
 
+.profile-back {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    width: fit-content;
+    min-height: 44px;
+}
+
+#edit-profile {
+    scroll-margin-top: 1.5rem;
+}
+
 .profile-settings-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(235px, 1fr);

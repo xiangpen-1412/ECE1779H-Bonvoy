@@ -7,6 +7,7 @@ export type ComparisonKind = "destination" | "restaurant";
 
 const placeSelect = { id: true, name: true, subtitle: true, country: true, attribution: true, tags: true } as const;
 const restaurantSelect = { ...placeSelect, city: true, region: true } as const;
+const destinationSelect = { ...restaurantSelect, countryCode: true } satisfies Prisma.DestinationSelect;
 const comparisonSelect = {
     firstComparisons: { select: { secondId: true } },
     secondComparisons: { select: { firstId: true } },
@@ -42,13 +43,13 @@ export async function suggestComparison(userId: string, kind: ComparisonKind, pl
     if (kind === "destination") {
         const source = await prisma.destinationTasteRating.findUnique({
             where: { userId_destinationId: { userId, destinationId: placeId } },
-            select: { rating: true, destination: { select: placeSelect }, ...comparisonSelect },
+            select: { rating: true, destination: { select: destinationSelect }, ...comparisonSelect },
         });
         if (!source) return null;
 
         const alternatives = await prisma.destinationTasteRating.findMany({
             where: { userId, rating: source.rating, destinationId: { notIn: excludedIds(placeId, source) } },
-            select: { destination: { select: placeSelect } },
+            select: { destination: { select: destinationSelect } },
             orderBy: [{ updatedAt: "desc" }, { destinationId: "asc" }],
             take: 80,
         });
