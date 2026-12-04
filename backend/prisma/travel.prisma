@@ -45,6 +45,8 @@ model Post {
     imageKey      String? @map("image_key")
     imageMimeType String? @map("image_mime_type")
     imageSize     Int?    @map("image_size")
+    additionalImages Json @default("[]") @map("additional_images")
+    imageUploadId String? @map("image_upload_id") @db.Uuid
 
     createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
     updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

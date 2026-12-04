@@ -307,6 +307,7 @@ export async function deletePost(
             },
             select: {
                 imageKey: true,
+                additionalImages: true,
             },
         });
     } catch (error) {
@@ -316,6 +317,9 @@ export async function deletePost(
     if (deletedPost.imageKey) {
         await cleanupImageObject(deletedPost.imageKey, requestId);
     }
+
+    const additionalImages = deletedPost.additionalImages as { key: string }[];
+    await Promise.all(additionalImages.map(image => cleanupImageObject(image.key, requestId)));
 
     return {
         result: "POST_DELETED",
