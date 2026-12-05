@@ -2,9 +2,9 @@
 
 [Administrator console](https://104.248.107.19/admin) · [Traveler site](https://104.248.107.19/) · [Deployment history](https://github.com/xiangpen-1412/ECE1779H-Bonvoy/actions/workflows/deploy.yaml)
 
-Bonvoy’s ECE1779 project is the administrator platform and cloud deployment behind a travel journal. An administrator needs to answer practical questions during a release. Which revision reached the cluster? Are the application pods ready? If a traveler reports a missing post, did the API fail, did a moderator suspend it, or does the record need to be recovered? The console brings workload status, API requests, moderation history, release results and available backups into one place.
+ECE1779 project of Bonvoy is the administrator platform and cloud implementation of a travel journal. The administrator would need to ask practical questions when there is a release going on. Did this revision make it to the cluster? Are the application pods deployed? If a user mentions that a particular post is missing, was it an API problem, a moderator action or was the post not recovered? The console brings together workload status, API calls, moderation history, release information and backup possibilities.
 
-The journal supplies a stateful workload for those questions. A story keeps the same URL across releases, its text and author live in PostgreSQL, and its photos live in DigitalOcean Spaces. That lets us follow one familiar operation all the way from a browser request to persistent data. The original proposal used the name **RoamCircle**.
+The travel journal offers a stateful workload to address the aforementioned questions. The story is associated with a single URL between releases, its text and owner are stored in PostgreSQL database, its images are stored in DigitalOcean Spaces. This enables following the single familiar process from browser request until persistent storage. The original idea for this project was called RoamCircle.
 
 ## Team
 
@@ -81,11 +81,11 @@ curl -fsS http://localhost:4000/health
 
 Open [Bonvoy locally](http://localhost:3000/) or the [administrator console](http://localhost:3000/admin). Compose builds the frontend with the local API address, binds both application ports to loopback, and keeps PostgreSQL on its internal network. For alternative ports set `FRONTEND_PORT` and `BACKEND_PORT` before building. Use `localhost` consistently because the trusted browser origin includes both hostname and port.
 
-PostgreSQL initializes a named volume on first startup. The backend waits for database readiness and applies the Prisma migrations. A fresh volume has no traveler or administrator accounts. Registration with the configured mail service creates a traveler. The administrator dashboard requires an administrator account in this same local database. In an isolated Compose check, a temporary administrator signed in through the browser and loaded the protected user count.
+The first time a named volume starts, PostgreSQL initializes it. The backend waits for the database to start and runs the Prisma migrations. A new volume does not have any travelers or administrators accounts created. Registering using the mail service configured will create a traveler account. An administrator account is required in this particular local database for the administrator dashboard. In the isolated Compose test, an administrator logged in from the browser and accessed the protected user count.
 
-To verify the setup, publish a text-only post and reload its detail page. Then restart the local database and backend, wait for API readiness, and revisit the same URL. The health endpoint reports whether Express is responding. The saved post gives you an independent check that authentication, schema initialization and persistent storage work together. Exercise place lookup and photo upload separately so that a provider failure can be identified.
+For the verification, a simple text post is published and the post detail page is reloaded. The local database and backend are restarted. The health API tells if the Express server is responding. The previously posted content provides a way to independently verify that all parts including authentication, schema creation, and persistence function correctly. It is good to exercise place lookup and photo upload individually to know which provider has failed.
 
-To finish the session, run the following from the same shell. The named database volume remains available for the next run.
+To complete the session, execute the following command from the same terminal session. The named database volume stays accessible for next use.
 
 ```sh
 docker compose down
@@ -93,9 +93,9 @@ docker compose down
 
 ## Deployment and operations
 
-**Advanced feature 1 — Continuous delivery.** A push to `main` triggers the Deploy Bonvoy workflow. It builds both images, tags each with the Git commit SHA, publishes them to GitHub Container Registry, then updates the backend Deployment and waits for rollout before updating the frontend. A failed backend rollout therefore stops the workflow before the frontend update. The two rollouts are sequential, so a backend change needs to work with the client that was already deployed.
+**Advanced feature 1 — Continuous delivery.** A push to `main` results in the execution of the Deploy Bonvoy workflow. It builds both images, tags them with the Git commit SHA, pushes them to GitHub Container Registry, and updates the backend Deployment, waiting for its rollout before updating the frontend. In other words, a failed backend rollout will abort the workflow before the frontend update. The rollouts happen sequentially, and therefore a change in the backend should be compatible with the previously deployed client.
 
-The gallery release gives a concrete example. Run 41 deployed commit `ff364b0`. Its migration added gallery fields while preserving the existing cover. During local verification, we applied the migration to records created with the previous schema and checked that their cover metadata survived. After the release, the deployed frontend and backend revisions were checked against the SHA from the successful run. [Release run 41](https://github.com/xiangpen-1412/ECE1779H-Bonvoy/actions/runs/47236994620)
+As an example of release, let us consider the gallery release. Deploy commit `ff364b0`, which is run 41, had migrations adding fields in the gallery with the cover preserved. During the local verification step, we ran the migrations on the records generated using the old schema to ensure that the cover information persisted. The deployed frontend and backend versions were verified after the release using the SHA of the run. [Run 41](https://github.com/xiangpen-1412/ECE1779H-Bonvoy/actions/runs/47236994620)
 
 **Advanced feature 2 — Backup and recovery.** At 05:00 UTC each day, a Kubernetes CronJob runs `pg_dump` in PostgreSQL custom format. A second container uploads the dump to Spaces. The key contains the day of the week, giving the job seven rotating slots. The last successful upload for a weekday stays there until replaced. A database dump contains the post records and image references. The uploaded photos themselves reside separately in object storage.
 
@@ -113,9 +113,9 @@ Xiangpeng Ji and Jett Lu shared the ECE1779 work approximately equally. Within t
 
 ## Lessons learned
 
-The gallery release changed how we think about a deployment being “done.” During a rolling update, a reader may open an old post with a new frontend while the backend is still handling older records. Keeping the cover field and making gallery metadata additive gave all three versions of that interaction a sensible result. Testing a post that predated the migration was more informative than creating only fresh posts after the change.
+The gallery release brought about a shift in our understanding of when a deployment becomes “complete.” In a rolling upgrade scenario, a reader could open an old post using the new frontend while the backend would still be processing the old record. The inclusion of the cover field and the additiveness of gallery metadata ensured a sensible outcome for all three variations of this use case. It was more revealing to test a post predating the migration rather than creating brand new posts afterward.
 
-Recovery raised a different question. A bound volume tells us where PostgreSQL can find its files after a pod restart. A dated dump tells us which point in time we can recover. A signed image URL tells us whether a particular photo is readable now. For a traveler, all three appear as one story on a screen. For the operator, each needs its own verification.
+However, recovery presented a unique challenge. Bound volumes reveal to PostgreSQL where to locate its files after pod reboot. A timestamped dump reveals what moment in time is recoverable. A signed image URL reveals whether this particular photo is currently available for read. To a traveler, all three seem to be one narrative on a screen. However, to the operator, all three require independent verification.
 
 ## Video Demo
 
