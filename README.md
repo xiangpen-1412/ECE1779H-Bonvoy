@@ -116,7 +116,3 @@ Xiangpeng Ji and Jett Lu shared the ECE1779 work approximately equally. Within t
 The gallery release brought about a shift in our understanding of when a deployment becomes “complete.” In a rolling upgrade scenario, a reader could open an old post using the new frontend while the backend would still be processing the old record. The inclusion of the cover field and the additiveness of gallery metadata ensured a sensible outcome for all three variations of this use case. It was more revealing to test a post predating the migration rather than creating brand new posts afterward.
 
 However, recovery presented a unique challenge. Bound volumes reveal to PostgreSQL where to locate its files after pod reboot. A timestamped dump reveals what moment in time is recoverable. A signed image URL reveals whether this particular photo is currently available for read. To a traveler, all three seem to be one narrative on a screen. However, to the operator, all three require independent verification.
-
-## Video Demo
-
-[Review item: add the team’s 2–5 minute narrated video URL and check access from a signed-out browser.]
