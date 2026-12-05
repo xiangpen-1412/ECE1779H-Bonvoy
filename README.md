@@ -11,7 +11,7 @@ The journal supplies a stateful workload for those questions. A story keeps the 
 | Member | Student number              | Preferred email               |
 | --- |-----------------------------|-------------------------------|
 | Xiangpeng Ji | 1012482225                  | xiangpeng.ji@mail.utoronto.ca |
-| Jett Lu | [confirm before submission] | [confirm before submission]   |
+| Jett Lu | 1013970268 | jett.lu@mail.utoronto.ca |
 
 The travel application and some of its frontend and API code are shared with the ECE1724 Web project. This report covers the ECE1779 repository and its cloud work, including container images, Kubernetes networking, persistent storage, deployment automation, operational monitoring and database recovery.
 
